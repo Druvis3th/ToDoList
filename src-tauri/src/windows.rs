@@ -105,7 +105,7 @@ pub fn show_desktop_widget(app: &AppHandle) {
 }
 
 pub fn open_or_update_reminder_popup(app: &AppHandle, newly_triggered: bool) {
-    let (has_items, popup_style, popup_position, sound_enabled) = {
+    let (has_items, popup_style, popup_position, sound_enabled, popup_mascot_size) = {
         let state = app.state::<AppState>();
         let core = state.core.lock().unwrap();
         let has_items = !core.active_popup_queue.is_empty() || core.test_reminder.is_some();
@@ -114,6 +114,7 @@ pub fn open_or_update_reminder_popup(app: &AppHandle, newly_triggered: bool) {
             core.settings.popup_style,
             core.settings.popup_position,
             core.settings.sound_enabled,
+            core.settings.popup_mascot_size,
         )
     };
 
@@ -122,7 +123,10 @@ pub fn open_or_update_reminder_popup(app: &AppHandle, newly_triggered: bool) {
     }
 
     let (logical_w, logical_h) = match popup_style {
-        PopupStyle::Mascot => (448.0_f64, 224.0_f64),
+        PopupStyle::Mascot => {
+            let m = (popup_mascot_size as f64).clamp(88.0, 196.0);
+            ((316.0 + m).clamp(420.0, 540.0), (m + 90.0).max(216.0))
+        }
         PopupStyle::Minimal => (368.0_f64, 158.0_f64),
     };
 

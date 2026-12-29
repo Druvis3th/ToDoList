@@ -43,15 +43,15 @@
   flex: 1;
   min-width: 0;
   padding: 13px 15px 12px 24px;
-  border-radius: 20px;
+  border-radius: 22px;
   background:
-    var(--glass-gradient),
-    rgba(var(--surface-rgb), 0.92);
+    var(--glass-dome),
+    rgba(var(--surface-rgb), 0.90);
   border: 1.5px solid var(--glass-border-outer);
   border-bottom-color: var(--glass-border-bottom);
   box-shadow:
-    inset 0 1.5px 0 var(--glass-inner-top),
-    inset 1px 0 0 var(--glass-inner-side),
+    inset 0 1.5px 1px var(--glass-inner-top),
+    inset 1px 0 1px var(--glass-inner-side),
     var(--shadow-card);
   display: flex;
   flex-direction: column;
@@ -207,15 +207,15 @@
 .popup-minimal-card {
   width: 100%;
   padding: 14px 16px;
-  border-radius: 18px;
+  border-radius: 20px;
   background:
-    var(--glass-gradient),
-    rgba(var(--surface-rgb), 0.92);
+    var(--glass-dome),
+    rgba(var(--surface-rgb), 0.90);
   border: 1.5px solid var(--glass-border-outer);
   border-bottom-color: var(--glass-border-bottom);
   box-shadow:
-    inset 0 1.5px 0 var(--glass-inner-top),
-    inset 1px 0 0 var(--glass-inner-side),
+    inset 0 1.5px 1px var(--glass-inner-top),
+    inset 1px 0 1px var(--glass-inner-side),
     var(--shadow-card);
   display: flex;
   flex-direction: column;

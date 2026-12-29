@@ -158,6 +158,14 @@ pub struct WidgetBounds {
     pub height: i32,
 }
 
+fn default_desktop_mascot_size() -> u32 {
+    76
+}
+
+fn default_popup_mascot_size() -> u32 {
+    136
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 pub struct Settings {
     pub version: u32,
@@ -165,6 +173,10 @@ pub struct Settings {
     pub opacity: f32,
     pub locked: bool,
     pub show_desktop_mascot: bool,
+    #[serde(default = "default_desktop_mascot_size")]
+    pub desktop_mascot_size: u32,
+    #[serde(default = "default_popup_mascot_size")]
+    pub popup_mascot_size: u32,
     pub desktop_layer_mode: DesktopLayerMode,
     pub popup_style: PopupStyle,
     pub active_mascot_id: String,
@@ -180,9 +192,11 @@ impl Default for Settings {
         Self {
             version: 1,
             theme: ThemeMode::Light,
-            opacity: 0.78,
+            opacity: 0.34,
             locked: false,
             show_desktop_mascot: true,
+            desktop_mascot_size: default_desktop_mascot_size(),
+            popup_mascot_size: default_popup_mascot_size(),
             desktop_layer_mode: DesktopLayerMode::DesktopPin,
             popup_style: PopupStyle::Mascot,
             active_mascot_id: "dafeiyu".to_string(),

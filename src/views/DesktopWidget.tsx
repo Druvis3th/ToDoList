@@ -423,22 +423,10 @@ export function DesktopWidget() {
     );
   };
 
-  return (
-    <div className={`desktop-shell ${snapshot.settings.show_desktop_mascot ? "" : "no-mascot"}`}>
-      {snapshot.settings.show_desktop_mascot && activeMascot && (
-        <div className="desktop-mascot-anchor">
-          {mascotBubble && <div className="desktop-mascot-bubble">{mascotBubble}</div>}
-          <button
-            type="button"
-            className="desktop-mascot-btn"
-            title={`${activeMascot.name}（点击互动）`}
-            onClick={handleMascotClick}
-          >
-            <MascotAvatar mascot={activeMascot} size={62} />
-          </button>
-        </div>
-      )}
+  const desktopMascotSize = snapshot.settings.desktop_mascot_size ?? 76;
 
+  return (
+    <div className="desktop-shell">
       <div className="desktop-card">
         <div
           className={`desktop-header ${snapshot.settings.locked ? "locked" : ""}`}
@@ -541,7 +529,14 @@ export function DesktopWidget() {
 
         {hint && <div className={`inline-hint ${hint.isError ? "error" : ""}`}>{hint.text}</div>}
 
-        <div className="task-list-body scroller">
+        <div
+          className="task-list-body scroller"
+          style={
+            snapshot.settings.show_desktop_mascot && activeMascot
+              ? { paddingBottom: Math.max(24, Math.round(desktopMascotSize * 0.72)) }
+              : undefined
+          }
+        >
           {grouped.todayActive.length === 0 ? (
             <div className="empty-state">
               今天还没有待办，试试加一条「18:00 工作日 打下班卡」吧～
@@ -579,6 +574,20 @@ export function DesktopWidget() {
             </div>
           )}
         </div>
+
+        {snapshot.settings.show_desktop_mascot && activeMascot && (
+          <div className="desktop-mascot-corner">
+            {mascotBubble && <div className="desktop-mascot-bubble">{mascotBubble}</div>}
+            <button
+              type="button"
+              className="desktop-mascot-btn"
+              title={`${activeMascot.name}（点击互动，可在设置里调整大小）`}
+              onClick={handleMascotClick}
+            >
+              <MascotAvatar mascot={activeMascot} size={desktopMascotSize} />
+            </button>
+          </div>
+        )}
       </div>
     </div>
   );

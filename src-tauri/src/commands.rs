@@ -182,6 +182,13 @@ pub fn merge_settings_preserving_bounds(
     incoming
 }
 
+pub fn clamp_settings_values(settings: &mut Settings) {
+    settings.opacity = settings.opacity.clamp(0.10, 0.92);
+    settings.default_snooze_minutes = settings.default_snooze_minutes.clamp(1, 120);
+    settings.desktop_mascot_size = settings.desktop_mascot_size.clamp(44, 128);
+    settings.popup_mascot_size = settings.popup_mascot_size.clamp(88, 196);
+}
+
 #[tauri::command]
 pub fn get_snapshot(state: State<'_, AppState>) -> AppSnapshot {
     state.snapshot()
@@ -444,8 +451,7 @@ pub async fn update_settings(
     state: State<'_, AppState>,
     mut settings: Settings,
 ) -> Result<AppSnapshot, String> {
-    settings.opacity = settings.opacity.clamp(0.35, 0.96);
-    settings.default_snooze_minutes = settings.default_snooze_minutes.clamp(1, 120);
+    clamp_settings_values(&mut settings);
 
     let (layer_changed, autostart_changed, new_autostart, popup_layout_changed) = {
         let mut core = state.core.lock().unwrap();
@@ -454,7 +460,8 @@ pub async fn update_settings(
         let layer_changed = core.settings.desktop_layer_mode != settings.desktop_layer_mode;
         let autostart_changed = core.settings.auto_start != settings.auto_start;
         let popup_layout_changed = core.settings.popup_style != settings.popup_style
-            || core.settings.popup_position != settings.popup_position;
+            || core.settings.popup_position != settings.popup_position
+            || core.settings.popup_mascot_size != settings.popup_mascot_size;
         let new_autostart = settings.auto_start;
         core.settings = settings;
         state.storage.save_settings(&core.settings)?;
@@ -743,5 +750,19 @@ mod tests {
         incoming.widget_bounds = Some(stale);
         let merged = merge_settings_preserving_bounds(incoming, Some(existing));
         assert_eq!(merged.widget_bounds, Some(existing));
+    }
+
+    #[test]
+    fn test_clamp_settings_values_clamps_opacity_and_mascot_sizes() {
+        let mut s = Settings::default();
+        assert_eq!(s.desktop_mascot_size, 76);
+        assert_eq!(s.popup_mascot_size, 136);
+        s.opacity = 0.02;
+        s.desktop_mascot_size = 999;
+        s.popup_mascot_size = 10;
+        clamp_settings_values(&mut s);
+        assert!((s.opacity - 0.10).abs() < 0.001);
+        assert_eq!(s.desktop_mascot_size, 128);
+        assert_eq!(s.popup_mascot_size, 88);
     }
 }

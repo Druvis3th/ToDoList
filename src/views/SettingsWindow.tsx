@@ -18,8 +18,12 @@ export function SettingsWindow() {
   const [snapshot, setSnapshot] = useState<AppSnapshot | null>(null);
   const [tab, setTab] = useState<SettingsTab>("reminder");
   const [banner, setBanner] = useState<{ text: string; isError?: boolean } | null>(null);
-  const [localOpacity, setLocalOpacity] = useState<number>(0.78);
+  const [localOpacity, setLocalOpacity] = useState<number>(0.34);
+  const [localDesktopSize, setLocalDesktopSize] = useState<number>(76);
+  const [localPopupSize, setLocalPopupSize] = useState<number>(136);
   const opacityTimerRef = useRef<number | null>(null);
+  const desktopSizeTimerRef = useRef<number | null>(null);
+  const popupSizeTimerRef = useRef<number | null>(null);
 
   // Mascot editing state
   const [selectedMascotId, setSelectedMascotId] = useState<string>("dafeiyu");
@@ -57,11 +61,20 @@ export function SettingsWindow() {
     if (!snapshot) return;
     document.documentElement.dataset.theme = snapshot.settings.theme;
     setLocalOpacity(snapshot.settings.opacity);
-  }, [snapshot?.settings.theme, snapshot?.settings.opacity]);
+    setLocalDesktopSize(snapshot.settings.desktop_mascot_size ?? 76);
+    setLocalPopupSize(snapshot.settings.popup_mascot_size ?? 136);
+  }, [
+    snapshot?.settings.theme,
+    snapshot?.settings.opacity,
+    snapshot?.settings.desktop_mascot_size,
+    snapshot?.settings.popup_mascot_size,
+  ]);
 
   useEffect(() => {
     return () => {
       if (opacityTimerRef.current) window.clearTimeout(opacityTimerRef.current);
+      if (desktopSizeTimerRef.current) window.clearTimeout(desktopSizeTimerRef.current);
+      if (popupSizeTimerRef.current) window.clearTimeout(popupSizeTimerRef.current);
     };
   }, []);
 
@@ -403,6 +416,87 @@ export function SettingsWindow() {
               })}
             </div>
 
+            <div className="settings-card">
+              <div className="setting-row">
+                <strong>二次元形象尺寸</strong>
+                <button
+                  type="button"
+                  className="btn-outline"
+                  onClick={() => {
+                    setLocalDesktopSize(76);
+                    setLocalPopupSize(136);
+                    patchSettings({ desktop_mascot_size: 76, popup_mascot_size: 136 });
+                  }}
+                >
+                  恢复默认大小
+                </button>
+              </div>
+              <div className="setting-row">
+                <div className="setting-label">
+                  <strong>桌面清单挂件大小</strong>
+                  <span>当前 {localDesktopSize} px（拖动实时预览）</span>
+                </div>
+                <div className="range-row">
+                  <input
+                    type="range"
+                    min={44}
+                    max={128}
+                    step={2}
+                    value={localDesktopSize}
+                    onChange={(e) => {
+                      const val = Number(e.target.value);
+                      setLocalDesktopSize(val);
+                      if (desktopSizeTimerRef.current)
+                        window.clearTimeout(desktopSizeTimerRef.current);
+                      desktopSizeTimerRef.current = window.setTimeout(() => {
+                        desktopSizeTimerRef.current = null;
+                        patchSettings({ desktop_mascot_size: val });
+                      }, 90);
+                    }}
+                    onPointerUp={() => {
+                      if (desktopSizeTimerRef.current) {
+                        window.clearTimeout(desktopSizeTimerRef.current);
+                        desktopSizeTimerRef.current = null;
+                        patchSettings({ desktop_mascot_size: localDesktopSize });
+                      }
+                    }}
+                  />
+                </div>
+              </div>
+              <div className="setting-row">
+                <div className="setting-label">
+                  <strong>提醒弹窗立绘大小</strong>
+                  <span>当前 {localPopupSize} px（弹窗会自动适配不裁切）</span>
+                </div>
+                <div className="range-row">
+                  <input
+                    type="range"
+                    min={88}
+                    max={196}
+                    step={4}
+                    value={localPopupSize}
+                    onChange={(e) => {
+                      const val = Number(e.target.value);
+                      setLocalPopupSize(val);
+                      if (popupSizeTimerRef.current)
+                        window.clearTimeout(popupSizeTimerRef.current);
+                      popupSizeTimerRef.current = window.setTimeout(() => {
+                        popupSizeTimerRef.current = null;
+                        patchSettings({ popup_mascot_size: val });
+                      }, 100);
+                    }}
+                    onPointerUp={() => {
+                      if (popupSizeTimerRef.current) {
+                        window.clearTimeout(popupSizeTimerRef.current);
+                        popupSizeTimerRef.current = null;
+                        patchSettings({ popup_mascot_size: localPopupSize });
+                      }
+                    }}
+                  />
+                </div>
+              </div>
+            </div>
+
             {editingMascot && (
               <div className="settings-card">
                 <div className="setting-row">
@@ -498,14 +592,14 @@ export function SettingsWindow() {
 
               <div className="setting-row">
                 <div className="setting-label">
-                  <strong>卡片不透明度</strong>
-                  <span>当前 {Math.round(localOpacity * 100)}%</span>
+                  <strong>玻璃底色浓度（不透明度）</strong>
+                  <span>当前 {Math.round(localOpacity * 100)}%（建议 20%–45% 呈现通透 iOS 液态玻璃）</span>
                 </div>
                 <div className="range-row">
                   <input
                     type="range"
-                    min={0.35}
-                    max={0.95}
+                    min={0.10}
+                    max={0.92}
                     step={0.02}
                     value={localOpacity}
                     onChange={(e) => {

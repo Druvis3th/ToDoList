@@ -50,6 +50,8 @@ export interface Settings {
   opacity: number;
   locked: boolean;
   show_desktop_mascot: boolean;
+  desktop_mascot_size: number;
+  popup_mascot_size: number;
   desktop_layer_mode: DesktopLayerMode;
   popup_style: PopupStyle;
   active_mascot_id: string;

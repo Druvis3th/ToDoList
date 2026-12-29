@@ -79,11 +79,14 @@ mod imp {
     use std::time::{SystemTime, UNIX_EPOCH};
 
     use windows_sys::Win32::Foundation::{BOOL, HWND, LPARAM, LRESULT, RECT, WPARAM};
+    use windows_sys::Win32::Graphics::Dwm::{
+        DwmSetWindowAttribute, DWMWA_WINDOW_CORNER_PREFERENCE, DWMWCP_ROUND,
+    };
     use windows_sys::Win32::Graphics::Gdi::{
         EnumDisplayMonitors, GetMonitorInfoW, HDC, HMONITOR, MONITORINFO,
     };
     use windows_sys::Win32::System::Diagnostics::Debug::MessageBeep;
-    use windows_sys::Win32::System::LibraryLoader::GetModuleHandleW;
+    use windows_sys::Win32::System::LibraryLoader::{GetModuleHandleW, GetProcAddress};
     use windows_sys::Win32::System::RemoteDesktop::{
         WTSRegisterSessionNotification, NOTIFY_FOR_THIS_SESSION,
     };
@@ -99,7 +102,8 @@ mod imp {
         HWND_BOTTOM, HWND_TOP, HWND_TOPMOST, MB_OK, MONITORINFOF_PRIMARY, MSG,
         PBT_APMRESUMEAUTOMATIC, PBT_APMRESUMESUSPEND, SC_MINIMIZE, SWP_FRAMECHANGED,
         SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SWP_NOZORDER, SWP_SHOWWINDOW, WINDOWPOS,
-        WM_POWERBROADCAST, WM_SYSCOMMAND, WM_WINDOWPOSCHANGING, WM_WTSSESSION_CHANGE, WNDCLASSW,
+        WM_ENTERSIZEMOVE, WM_EXITSIZEMOVE, WM_POWERBROADCAST, WM_SYSCOMMAND,
+        WM_WINDOWPOSCHANGING, WM_WTSSESSION_CHANGE, WNDCLASSW,
         WS_EX_APPWINDOW, WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW, WS_EX_TOPMOST, WS_OVERLAPPEDWINDOW,
         WTS_SESSION_UNLOCK,
     };
@@ -110,6 +114,64 @@ mod imp {
     const DESKTOP_SUBCLASS_ID: usize = 0xD357_0001;
     static ALLOW_RAISE_UNTIL_MS: AtomicI64 = AtomicI64::new(0);
     static UNLOCK_CALLBACK: OnceLock<Box<dyn Fn() + Send + Sync>> = OnceLock::new();
+
+    #[repr(C)]
+    struct AccentPolicy {
+        accent_state: u32,
+        accent_flags: u32,
+        gradient_color: u32,
+        animation_id: u32,
+    }
+
+    #[repr(C)]
+    struct WindowCompositionAttribData {
+        attrib: u32,
+        pv_data: *mut c_void,
+        cb_data: usize,
+    }
+
+    const WCA_ACCENT_POLICY: u32 = 19;
+    const ACCENT_ENABLE_BLURBEHIND: u32 = 3;
+    const ACCENT_ENABLE_ACRYLICBLURBEHIND: u32 = 4;
+
+    unsafe fn set_window_accent(hwnd: HWND, accent_state: u32, gradient_color: u32) {
+        let user32_name = wide_null("user32.dll");
+        let hmod = GetModuleHandleW(user32_name.as_ptr());
+        if hmod.is_null() {
+            return;
+        }
+        let proc = GetProcAddress(hmod, b"SetWindowCompositionAttribute\0".as_ptr());
+        let Some(func) = proc else {
+            return;
+        };
+        let set_wca: unsafe extern "system" fn(HWND, *mut WindowCompositionAttribData) -> BOOL =
+            std::mem::transmute(func);
+        let mut policy = AccentPolicy {
+            accent_state,
+            accent_flags: 2,
+            gradient_color,
+            animation_id: 0,
+        };
+        let mut data = WindowCompositionAttribData {
+            attrib: WCA_ACCENT_POLICY,
+            pv_data: (&mut policy as *mut AccentPolicy) as *mut c_void,
+            cb_data: size_of::<AccentPolicy>(),
+        };
+        let _ = set_wca(hwnd, &mut data);
+    }
+
+    unsafe fn apply_liquid_glass_acrylic(hwnd: HWND) {
+        // Hardware-antialiased Windows 11 rounded corners + real GPU Acrylic desktop blur
+        // Minimal 1% tint (0x01FFFFFF) so CSS Liquid Glass fully controls light/dark & opacity
+        let pref = DWMWCP_ROUND as u32;
+        let _ = DwmSetWindowAttribute(
+            hwnd,
+            DWMWA_WINDOW_CORNER_PREFERENCE as u32,
+            (&pref as *const u32) as *const c_void,
+            size_of::<u32>() as u32,
+        );
+        set_window_accent(hwnd, ACCENT_ENABLE_ACRYLICBLURBEHIND, 0x01FF_FFFF);
+    }
 
     fn now_ms() -> i64 {
         SystemTime::now()
@@ -166,6 +228,14 @@ mod imp {
                     return 0;
                 }
             }
+            WM_ENTERSIZEMOVE => {
+                // Switch to standard blur-behind during active drag for 60fps zero-stutter dragging
+                set_window_accent(hwnd, ACCENT_ENABLE_BLURBEHIND, 0x01FF_FFFF);
+            }
+            WM_EXITSIZEMOVE => {
+                // Restore rich GPU Acrylic blur right when drag finishes
+                set_window_accent(hwnd, ACCENT_ENABLE_ACRYLICBLURBEHIND, 0x01FF_FFFF);
+            }
             WM_WINDOWPOSCHANGING => {
                 if now_ms() > ALLOW_RAISE_UNTIL_MS.load(Ordering::Relaxed) && lparam != 0 {
                     let wp = &mut *(lparam as *mut WINDOWPOS);
@@ -201,6 +271,7 @@ mod imp {
             }
 
             let _ = SetWindowSubclass(hwnd, Some(desktop_subclass_proc), DESKTOP_SUBCLASS_ID, 0);
+            apply_liquid_glass_acrylic(hwnd);
             SetWindowPos(
                 hwnd,
                 HWND_BOTTOM,

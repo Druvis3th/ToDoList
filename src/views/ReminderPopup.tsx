@@ -264,7 +264,7 @@ export function ReminderPopup() {
     <div className={`popup-root ${fading ? "fading" : ""}`}>
       <div className="popup-mascot-layout">
         <div className={`popup-mascot-figure ${praiseText ? "celebrate" : ""}`}>
-          <MascotAvatar mascot={activeMascot} size={132} />
+          <MascotAvatar mascot={activeMascot} size={snapshot.settings.popup_mascot_size ?? 136} />
         </div>
 
         <div className={`popup-bubble ${pulsing ? "pulsing" : ""}`}>
