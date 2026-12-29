@@ -192,7 +192,7 @@ impl Default for Settings {
         Self {
             version: 1,
             theme: ThemeMode::Light,
-            opacity: 0.34,
+            opacity: 0.14,
             locked: false,
             show_desktop_mascot: true,
             desktop_mascot_size: default_desktop_mascot_size(),

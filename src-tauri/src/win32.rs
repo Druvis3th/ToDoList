@@ -102,8 +102,7 @@ mod imp {
         HWND_BOTTOM, HWND_TOP, HWND_TOPMOST, MB_OK, MONITORINFOF_PRIMARY, MSG,
         PBT_APMRESUMEAUTOMATIC, PBT_APMRESUMESUSPEND, SC_MINIMIZE, SWP_FRAMECHANGED,
         SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SWP_NOZORDER, SWP_SHOWWINDOW, WINDOWPOS,
-        WM_ENTERSIZEMOVE, WM_EXITSIZEMOVE, WM_POWERBROADCAST, WM_SYSCOMMAND,
-        WM_WINDOWPOSCHANGING, WM_WTSSESSION_CHANGE, WNDCLASSW,
+        WM_POWERBROADCAST, WM_SYSCOMMAND, WM_WINDOWPOSCHANGING, WM_WTSSESSION_CHANGE, WNDCLASSW,
         WS_EX_APPWINDOW, WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW, WS_EX_TOPMOST, WS_OVERLAPPEDWINDOW,
         WTS_SESSION_UNLOCK,
     };
@@ -132,7 +131,6 @@ mod imp {
 
     const WCA_ACCENT_POLICY: u32 = 19;
     const ACCENT_ENABLE_BLURBEHIND: u32 = 3;
-    const ACCENT_ENABLE_ACRYLICBLURBEHIND: u32 = 4;
 
     unsafe fn set_window_accent(hwnd: HWND, accent_state: u32, gradient_color: u32) {
         let user32_name = wide_null("user32.dll");
@@ -148,7 +146,7 @@ mod imp {
             std::mem::transmute(func);
         let mut policy = AccentPolicy {
             accent_state,
-            accent_flags: 2,
+            accent_flags: 0,
             gradient_color,
             animation_id: 0,
         };
@@ -161,8 +159,7 @@ mod imp {
     }
 
     unsafe fn apply_liquid_glass_acrylic(hwnd: HWND) {
-        // Hardware-antialiased Windows 11 rounded corners + real GPU Acrylic desktop blur
-        // Minimal 1% tint (0x01FFFFFF) so CSS Liquid Glass fully controls light/dark & opacity
+        // Pure crystal-clear DWM blur-behind (zero milky Acrylic white-haze) + Win11 rounded corners
         let pref = DWMWCP_ROUND as u32;
         let _ = DwmSetWindowAttribute(
             hwnd,
@@ -170,7 +167,7 @@ mod imp {
             (&pref as *const u32) as *const c_void,
             size_of::<u32>() as u32,
         );
-        set_window_accent(hwnd, ACCENT_ENABLE_ACRYLICBLURBEHIND, 0x01FF_FFFF);
+        set_window_accent(hwnd, ACCENT_ENABLE_BLURBEHIND, 0);
     }
 
     fn now_ms() -> i64 {
@@ -227,14 +224,6 @@ mod imp {
                 if (wparam & 0xFFF0) == (SC_MINIMIZE as usize) {
                     return 0;
                 }
-            }
-            WM_ENTERSIZEMOVE => {
-                // Switch to standard blur-behind during active drag for 60fps zero-stutter dragging
-                set_window_accent(hwnd, ACCENT_ENABLE_BLURBEHIND, 0x01FF_FFFF);
-            }
-            WM_EXITSIZEMOVE => {
-                // Restore rich GPU Acrylic blur right when drag finishes
-                set_window_accent(hwnd, ACCENT_ENABLE_ACRYLICBLURBEHIND, 0x01FF_FFFF);
             }
             WM_WINDOWPOSCHANGING => {
                 if now_ms() > ALLOW_RAISE_UNTIL_MS.load(Ordering::Relaxed) && lparam != 0 {

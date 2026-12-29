@@ -183,10 +183,10 @@ pub fn merge_settings_preserving_bounds(
 }
 
 pub fn clamp_settings_values(settings: &mut Settings) {
-    settings.opacity = settings.opacity.clamp(0.10, 0.92);
+    settings.opacity = settings.opacity.clamp(0.0, 0.85);
     settings.default_snooze_minutes = settings.default_snooze_minutes.clamp(1, 120);
-    settings.desktop_mascot_size = settings.desktop_mascot_size.clamp(44, 128);
-    settings.popup_mascot_size = settings.popup_mascot_size.clamp(88, 196);
+    settings.desktop_mascot_size = settings.desktop_mascot_size.clamp(44, 180);
+    settings.popup_mascot_size = settings.popup_mascot_size.clamp(88, 240);
 }
 
 #[tauri::command]
@@ -757,12 +757,12 @@ mod tests {
         let mut s = Settings::default();
         assert_eq!(s.desktop_mascot_size, 76);
         assert_eq!(s.popup_mascot_size, 136);
-        s.opacity = 0.02;
+        s.opacity = -0.2;
         s.desktop_mascot_size = 999;
         s.popup_mascot_size = 10;
         clamp_settings_values(&mut s);
-        assert!((s.opacity - 0.10).abs() < 0.001);
-        assert_eq!(s.desktop_mascot_size, 128);
+        assert!((s.opacity - 0.0).abs() < 0.001);
+        assert_eq!(s.desktop_mascot_size, 180);
         assert_eq!(s.popup_mascot_size, 88);
     }
 }

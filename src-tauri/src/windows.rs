@@ -124,8 +124,8 @@ pub fn open_or_update_reminder_popup(app: &AppHandle, newly_triggered: bool) {
 
     let (logical_w, logical_h) = match popup_style {
         PopupStyle::Mascot => {
-            let m = (popup_mascot_size as f64).clamp(88.0, 196.0);
-            ((316.0 + m).clamp(420.0, 540.0), (m + 90.0).max(216.0))
+            let m = (popup_mascot_size as f64).clamp(88.0, 240.0);
+            ((316.0 + m).clamp(420.0, 580.0), (m + 90.0).max(216.0))
         }
         PopupStyle::Minimal => (368.0_f64, 158.0_f64),
     };

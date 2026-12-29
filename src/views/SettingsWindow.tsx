@@ -440,7 +440,7 @@ export function SettingsWindow() {
                   <input
                     type="range"
                     min={44}
-                    max={128}
+                    max={180}
                     step={2}
                     value={localDesktopSize}
                     onChange={(e) => {
@@ -472,7 +472,7 @@ export function SettingsWindow() {
                   <input
                     type="range"
                     min={88}
-                    max={196}
+                    max={240}
                     step={4}
                     value={localPopupSize}
                     onChange={(e) => {
@@ -593,13 +593,13 @@ export function SettingsWindow() {
               <div className="setting-row">
                 <div className="setting-label">
                   <strong>玻璃底色浓度（不透明度）</strong>
-                  <span>当前 {Math.round(localOpacity * 100)}%（建议 20%–45% 呈现通透 iOS 液态玻璃）</span>
+                  <span>当前 {Math.round(localOpacity * 100)}%（0% 为极致通透水光玻璃，建议 0%–20%）</span>
                 </div>
                 <div className="range-row">
                   <input
                     type="range"
-                    min={0.10}
-                    max={0.92}
+                    min={0}
+                    max={0.85}
                     step={0.02}
                     value={localOpacity}
                     onChange={(e) => {
