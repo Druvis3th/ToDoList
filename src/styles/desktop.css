@@ -1,79 +1,28 @@
-/* Full-bleed shell so Windows 11 hardware Acrylic & rounded corners match edge-to-edge */
+/* Shared shell */
 .desktop-shell {
   position: relative;
   width: 100%;
   height: 100%;
-  padding: 0;
+  padding: 10px;
   display: flex;
   flex-direction: column;
 }
 
-/* iOS 26 Liquid Glass panel over live Win11 GPU Acrylic backdrop */
 .desktop-card {
   position: relative;
   flex: 1;
   min-height: 0;
   display: flex;
   flex-direction: column;
-  border-radius: 10px;
-  background:
-    var(--glass-dome),
-    rgba(var(--surface-rgb), var(--card-opacity));
-  box-shadow:
-    inset 0 1.5px 1px var(--glass-inner-top),
-    inset 1.5px 0 1px var(--glass-inner-side),
-    inset 0 -1.5px 2px rgba(255, 255, 255, 0.22);
   overflow: hidden;
-}
-
-/* Optical refractive prismatic glass bezel around the entire card */
-.desktop-card::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  padding: 1.5px;
-  background: var(--glass-rim-gradient);
-  -webkit-mask:
-    linear-gradient(#fff 0 0) content-box,
-    linear-gradient(#fff 0 0);
-  -webkit-mask-composite: xor;
-  mask-composite: exclude;
-  pointer-events: none;
-  z-index: 6;
-}
-
-/* Whisper-fine crystal sheen without cloudy noise */
-.desktop-card::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  pointer-events: none;
-  background: linear-gradient(
-    180deg,
-    rgba(255, 255, 255, 0.16) 0%,
-    rgba(255, 255, 255, 0.0) 14%,
-    rgba(255, 255, 255, 0.0) 88%,
-    rgba(255, 255, 255, 0.10) 100%
-  );
-  z-index: 0;
-}
-
-.desktop-card > * {
-  position: relative;
-  z-index: 1;
 }
 
 .desktop-header {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 13px 15px 10px 16px;
   gap: 8px;
   cursor: grab;
-  background: var(--glass-header-bg);
-  border-bottom: 1px solid rgba(255, 255, 255, 0.18);
 }
 
 .desktop-header.locked {
@@ -82,53 +31,260 @@
 
 .desktop-title-group {
   display: flex;
-  flex-direction: column;
+  align-items: baseline;
+  gap: 8px;
   min-width: 0;
 }
 
 .desktop-title {
-  font-size: 15.5px;
-  font-weight: 750;
+  font-size: 15px;
+  font-weight: 800;
   letter-spacing: -0.02em;
-  text-shadow: var(--text-glow);
 }
 
 .desktop-date {
   font-size: 11px;
   color: var(--text-secondary);
-  font-weight: 550;
-  text-shadow: var(--text-glow);
+  font-weight: 600;
 }
 
 .desktop-header-actions {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 5px;
 }
 
-/* iOS Liquid Glass circular icon buttons */
-.icon-btn {
-  width: 28px;
-  height: 28px;
+/* ============================================================================
+   STYLE 1: FLOATING PILLS (无框悬浮胶囊 — 零大底板，组件独立浮在桌面上)
+   ============================================================================ */
+.desktop-shell[data-visual-style="floating_pills"] .desktop-card {
+  background: transparent;
+  border: none;
+  box-shadow: none;
+  border-radius: 0;
+  overflow: visible;
+}
+
+.desktop-shell[data-visual-style="floating_pills"] .desktop-header {
+  padding: 2px 2px 10px 2px;
+}
+
+.desktop-shell[data-visual-style="floating_pills"] .desktop-title-group {
+  padding: 6px 13px;
   border-radius: 999px;
-  border: 1px solid rgba(255, 255, 255, 0.24);
-  background: var(--glass-pill-bg);
+  background: rgba(var(--pill-rgb), var(--card-opacity));
+  border: 1px solid var(--pill-border);
   box-shadow:
-    inset 0 1px 0 var(--glass-inner-top),
-    0 2px 6px rgba(15, 23, 42, 0.08);
+    inset 0 1px 0 var(--border-highlight),
+    var(--pill-shadow);
+}
+
+.desktop-shell[data-visual-style="floating_pills"] .desktop-header-actions .icon-btn {
+  width: 30px;
+  height: 30px;
+  border-radius: 999px;
+  background: rgba(var(--pill-rgb), var(--card-opacity));
+  border: 1px solid var(--pill-border);
+  box-shadow:
+    inset 0 1px 0 var(--border-highlight),
+    var(--pill-shadow);
+}
+
+.desktop-shell[data-visual-style="floating_pills"] .quick-add {
+  padding: 0 2px 10px 2px;
+}
+
+.desktop-shell[data-visual-style="floating_pills"] .quick-add-row {
+  border-radius: 16px;
+  padding: 5px 7px 5px 13px;
+  background: rgba(var(--pill-rgb), var(--card-opacity));
+  border: 1px solid var(--pill-border);
+  box-shadow:
+    inset 0 1px 0 var(--border-highlight),
+    var(--pill-shadow);
+}
+
+.desktop-shell[data-visual-style="floating_pills"] .quick-add-schedule {
+  border-radius: 14px;
+  background: rgba(var(--pill-rgb), calc(min(0.95, var(--card-opacity) + 0.08)));
+  border: 1px solid var(--pill-border);
+  box-shadow: var(--pill-shadow);
+}
+
+.desktop-shell[data-visual-style="floating_pills"] .task-list-body {
+  padding: 2px 2px 14px 2px;
+  gap: 8px;
+}
+
+.desktop-shell[data-visual-style="floating_pills"] .task-item {
+  padding: 10px 12px;
+  border-radius: 15px;
+  background: rgba(var(--pill-rgb), var(--card-opacity));
+  border: 1px solid var(--pill-border);
+  box-shadow:
+    inset 0 1px 0 var(--border-highlight),
+    var(--pill-shadow);
+  transition: transform 170ms cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 160ms ease, border-color 140ms ease;
+}
+
+.desktop-shell[data-visual-style="floating_pills"] .task-item:hover {
+  transform: translateY(-1.5px);
+  border-color: var(--accent-ring);
+  box-shadow:
+    inset 0 1px 0 var(--border-highlight),
+    var(--pill-shadow-hover);
+}
+
+.desktop-shell[data-visual-style="floating_pills"] .empty-state {
+  padding: 18px 16px;
+  border-radius: 15px;
+  background: rgba(var(--pill-rgb), var(--card-opacity));
+  border: 1px dashed var(--border-color);
+  box-shadow: var(--pill-shadow);
+}
+
+.desktop-shell[data-visual-style="floating_pills"] .collapsible-section {
+  border-top: none;
+  margin-top: 4px;
+  padding-top: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.desktop-shell[data-visual-style="floating_pills"] .collapsible-toggle {
+  width: fit-content;
+  padding: 5px 12px;
+  border-radius: 999px;
+  background: rgba(var(--pill-rgb), var(--card-opacity));
+  border: 1px solid var(--pill-border);
+  box-shadow: var(--pill-shadow);
+}
+
+/* ============================================================================
+   STYLE 2: ANIME CARD (角色联动手账卡片 — 奶油/晴空/星空质感，随角色自动换色)
+   ============================================================================ */
+.desktop-shell[data-visual-style="anime_card"] .desktop-card {
+  border-radius: 22px;
+  background: rgba(var(--anime-card-rgb), var(--card-opacity));
+  border: 1.5px solid var(--anime-border);
+  box-shadow:
+    inset 0 1.5px 0 var(--border-highlight),
+    var(--anime-shadow);
+  overflow: hidden;
+}
+
+/* Subtle dot-grid stationery paper pattern */
+.desktop-shell[data-visual-style="anime_card"] .desktop-card::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background-image: radial-gradient(var(--border-color) 0.85px, transparent 0.85px);
+  background-size: 16px 16px;
+  opacity: 0.45;
+  z-index: 0;
+}
+
+.desktop-shell[data-visual-style="anime_card"] .desktop-card > * {
+  position: relative;
+  z-index: 1;
+}
+
+.desktop-shell[data-visual-style="anime_card"] .desktop-header {
+  padding: 13px 15px 11px 16px;
+  background: var(--anime-header-bg);
+  border-bottom: 1px dashed var(--anime-border);
+}
+
+.desktop-shell[data-visual-style="anime_card"] .desktop-title-group {
+  flex-direction: column;
+  gap: 1px;
+}
+
+.anime-mascot-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: 6px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: var(--accent-badge-bg);
+  color: #fff;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  vertical-align: middle;
+  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.14);
+}
+
+.desktop-shell[data-visual-style="anime_card"] .quick-add {
+  padding: 10px 13px 8px 13px;
+}
+
+.desktop-shell[data-visual-style="anime_card"] .quick-add-row {
+  border-radius: 13px;
+  padding: 4px 6px 4px 11px;
+  background: rgba(var(--surface-rgb), 0.78);
+  border: 1px solid var(--anime-border);
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
+}
+
+.desktop-shell[data-visual-style="anime_card"] .quick-add-schedule {
+  border-radius: 12px;
+  background: rgba(var(--surface-rgb), 0.85);
+  border: 1px solid var(--anime-border);
+}
+
+.desktop-shell[data-visual-style="anime_card"] .task-list-body {
+  padding: 2px 11px 14px 11px;
+  gap: 4px;
+}
+
+.desktop-shell[data-visual-style="anime_card"] .task-item {
+  padding: 8px 10px;
+  border-radius: 12px;
+  border: 1px solid transparent;
+  background: rgba(var(--surface-rgb), 0.42);
+  transition: background 140ms ease, border-color 140ms ease, transform 140ms ease;
+}
+
+.desktop-shell[data-visual-style="anime_card"] .task-item:hover {
+  background: rgba(var(--surface-rgb), 0.82);
+  border-color: var(--anime-border);
+}
+
+.desktop-shell[data-visual-style="anime_card"] .empty-state {
+  padding: 28px 16px;
+}
+
+.desktop-shell[data-visual-style="anime_card"] .collapsible-section {
+  margin-top: 6px;
+  border-top: 1px dashed var(--anime-border);
+  padding-top: 6px;
+}
+
+/* ============================================================================
+   SHARED CONTROLS
+   ============================================================================ */
+.icon-btn {
+  width: 27px;
+  height: 27px;
+  border-radius: 9px;
+  border: 1px solid transparent;
+  background: transparent;
   color: var(--text-secondary);
   display: inline-flex;
   align-items: center;
   justify-content: center;
   cursor: pointer;
-  transition: transform 180ms cubic-bezier(0.34, 1.56, 0.64, 1), background 140ms ease, color 140ms ease, border-color 140ms ease;
+  transition: background 140ms ease, color 140ms ease, border-color 140ms ease, transform 140ms ease;
 }
 
 .icon-btn:hover {
   background: var(--surface-hover);
-  border-color: var(--glass-border-outer);
   color: var(--text-primary);
-  transform: scale(1.06);
+  transform: scale(1.05);
 }
 
 .icon-btn:active {
@@ -138,70 +294,30 @@
 .icon-btn.active {
   color: var(--accent);
   background: var(--accent-soft);
-  border-color: rgba(10, 132, 255, 0.34);
+  border-color: var(--accent-ring);
 }
 
 .icon-btn.danger:hover {
   color: var(--danger);
   background: var(--danger-soft);
-  border-color: rgba(255, 69, 58, 0.3);
 }
 
-/* Compact flat icon buttons inside task row */
-.task-actions .icon-btn {
-  width: 24px;
-  height: 24px;
-  border-color: transparent;
-  background: transparent;
-  box-shadow: none;
-}
-
-.task-actions .icon-btn:hover {
-  background: var(--surface-hover);
-  border-color: var(--glass-border-outer);
-}
-
-/* Quick add capsule */
 .quick-add {
-  padding: 10px 13px 9px 13px;
   display: flex;
   flex-direction: column;
-  gap: 7px;
+  gap: 6px;
 }
 
 .quick-add-row {
   display: flex;
   align-items: center;
   gap: 6px;
-  background: var(--glass-pill-bg);
-  border: 1px solid var(--glass-border-outer);
-  box-shadow:
-    inset 0 1.2px 0 var(--glass-inner-top),
-    inset 0 -1px 0 rgba(15, 23, 42, 0.04),
-    0 4px 12px rgba(15, 23, 42, 0.07);
-  border-radius: 16px;
-  padding: 4px 6px 4px 12px;
   transition: border-color 150ms ease, box-shadow 150ms ease;
 }
 
 .quick-add-row:focus-within {
   border-color: var(--accent);
-  box-shadow:
-    0 0 0 3px rgba(10, 132, 255, 0.2),
-    inset 0 1.2px 0 var(--glass-inner-top);
-}
-
-.quick-add-row .icon-btn {
-  width: 25px;
-  height: 25px;
-  border-color: transparent;
-  background: transparent;
-  box-shadow: none;
-}
-
-.quick-add-row .icon-btn.active {
-  background: var(--accent-soft);
-  border-color: rgba(10, 132, 255, 0.3);
+  box-shadow: 0 0 0 3px var(--accent-soft);
 }
 
 .quick-add-input {
@@ -222,12 +338,10 @@
   width: 26px;
   height: 26px;
   border-radius: 999px;
-  border: 1px solid rgba(255, 255, 255, 0.35);
-  background: linear-gradient(180deg, #389bff 0%, #0a84ff 100%);
+  border: none;
+  background: var(--accent-badge-bg);
   color: #fff;
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.55),
-    0 3px 8px rgba(10, 132, 255, 0.38);
+  box-shadow: 0 3px 8px var(--accent-ring);
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -237,7 +351,7 @@
 }
 
 .quick-add-submit:hover {
-  filter: brightness(1.07);
+  filter: brightness(1.06);
   transform: scale(1.06);
 }
 
@@ -250,20 +364,14 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 6px;
-  padding: 8px 10px;
-  border-radius: 14px;
-  background: var(--glass-pill-bg);
-  border: 1px solid var(--glass-border-outer);
-  box-shadow:
-    inset 0 1px 0 var(--glass-inner-top),
-    0 4px 12px rgba(15, 23, 42, 0.06);
+  padding: 7px 9px;
   font-size: 11.5px;
 }
 
 .mini-input,
 .mini-select {
   border: 1px solid var(--border-color);
-  background: rgba(var(--surface-rgb), 0.58);
+  background: rgba(var(--surface-rgb), 0.78);
   border-radius: 8px;
   padding: 3px 7px;
   font-size: 11.5px;
@@ -285,8 +393,8 @@
 .weekday-chip {
   flex: 1;
   border: 1px solid var(--border-color);
-  background: rgba(var(--surface-rgb), 0.38);
-  border-radius: 8px;
+  background: rgba(var(--surface-rgb), 0.5);
+  border-radius: 7px;
   padding: 2px 0;
   font-size: 11px;
   cursor: pointer;
@@ -300,60 +408,42 @@
 }
 
 .inline-hint {
-  margin: 0 13px 6px 13px;
+  margin: 0 6px 6px 6px;
   padding: 6px 11px;
-  border-radius: 11px;
+  border-radius: 10px;
   font-size: 11.5px;
   background: var(--accent-soft);
   color: var(--accent);
-  border: 1px solid rgba(10, 132, 255, 0.24);
+  border: 1px solid var(--accent-ring);
 }
 
 .inline-hint.error {
   background: var(--danger-soft);
   color: var(--danger);
-  border-color: rgba(255, 69, 58, 0.26);
+  border-color: rgba(229, 72, 77, 0.28);
 }
 
-/* Task list */
 .task-list-body {
   flex: 1;
   min-height: 0;
-  padding: 2px 11px 14px 11px;
   display: flex;
   flex-direction: column;
-  gap: 5px;
 }
 
 .empty-state {
-  padding: 28px 18px;
   text-align: center;
   color: var(--text-secondary);
   font-size: 12px;
-  text-shadow: var(--text-glow);
 }
 
 .task-item {
   display: flex;
   align-items: flex-start;
   gap: 9px;
-  padding: 8px 10px;
-  border-radius: 14px;
-  border: 1px solid transparent;
-  background: transparent;
-  transition: background 150ms ease, border-color 150ms ease, box-shadow 150ms ease, transform 150ms ease;
-}
-
-.task-item:hover {
-  background: var(--glass-pill-bg);
-  border-color: var(--glass-border-outer);
-  box-shadow:
-    inset 0 1px 0 var(--glass-inner-top),
-    0 4px 14px rgba(15, 23, 42, 0.08);
 }
 
 .task-item.completed {
-  opacity: 0.6;
+  opacity: 0.62;
 }
 
 .task-check {
@@ -361,9 +451,8 @@
   height: 19px;
   margin-top: 1px;
   border-radius: 999px;
-  border: 1.7px solid var(--text-muted);
-  background: rgba(var(--surface-rgb), 0.32);
-  box-shadow: inset 0 1px 0 var(--glass-inner-top);
+  border: 1.8px solid var(--text-muted);
+  background: rgba(var(--surface-rgb), 0.55);
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -380,11 +469,9 @@
 }
 
 .task-check.checked {
-  background: linear-gradient(180deg, #389bff 0%, #0a84ff 100%);
-  border-color: rgba(255, 255, 255, 0.45);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.55),
-    0 2px 6px rgba(10, 132, 255, 0.38);
+  background: var(--accent-badge-bg);
+  border-color: transparent;
+  box-shadow: 0 2px 6px var(--accent-ring);
 }
 
 .task-check:disabled {
@@ -413,7 +500,6 @@
   font-size: 13px;
   font-weight: 600;
   word-break: break-word;
-  text-shadow: var(--text-glow);
 }
 
 .task-item.completed .task-title {
@@ -434,25 +520,24 @@
   display: inline-flex;
   align-items: center;
   gap: 3px;
-  padding: 2px 8px;
+  padding: 1.5px 7px;
   border-radius: 999px;
-  background: var(--glass-pill-bg);
-  border: 1px solid var(--glass-border-outer);
-  box-shadow: inset 0 1px 0 var(--glass-inner-top);
+  background: var(--surface-hover);
+  border: 1px solid var(--border-color);
   font-size: 10.5px;
   font-weight: 550;
 }
 
 .pill.overdue {
   background: var(--danger-soft);
-  border-color: rgba(255, 69, 58, 0.35);
+  border-color: rgba(229, 72, 77, 0.32);
   color: var(--danger);
   font-weight: 650;
 }
 
 .pill.pinned {
   background: var(--accent-soft);
-  border-color: rgba(10, 132, 255, 0.32);
+  border-color: var(--accent-ring);
   color: var(--accent);
 }
 
@@ -476,9 +561,9 @@
   gap: 6px;
   padding: 9px;
   border-radius: 14px;
-  background: var(--glass-pill-bg);
-  border: 1px solid var(--accent);
-  box-shadow: 0 6px 16px rgba(15, 23, 42, 0.12);
+  background: rgba(var(--surface-rgb), 0.94);
+  border: 1.5px solid var(--accent);
+  box-shadow: var(--pill-shadow);
 }
 
 .task-edit-actions {
@@ -489,7 +574,7 @@
 
 .btn-xs {
   border: 1px solid var(--border-color);
-  background: rgba(var(--surface-rgb), 0.5);
+  background: rgba(var(--surface-rgb), 0.7);
   border-radius: 8px;
   padding: 3px 10px;
   font-size: 11.5px;
@@ -500,12 +585,6 @@
   background: var(--accent);
   border-color: var(--accent);
   color: #fff;
-}
-
-.collapsible-section {
-  margin-top: 6px;
-  border-top: 1px solid rgba(255, 255, 255, 0.18);
-  padding-top: 6px;
 }
 
 .collapsible-toggle {
@@ -521,7 +600,6 @@
   color: var(--text-secondary);
   font-size: 11.5px;
   font-weight: 600;
-  text-shadow: var(--text-glow);
   transition: background 120ms ease, color 120ms ease;
 }
 
@@ -530,7 +608,7 @@
   color: var(--text-primary);
 }
 
-/* Bottom-right nestled mascot (just like the reference screenshot) */
+/* Bottom-right nestled mascot */
 .desktop-mascot-corner {
   position: absolute;
   right: 8px;
@@ -550,7 +628,7 @@
   cursor: pointer;
   padding: 0;
   display: flex;
-  filter: drop-shadow(0 6px 12px rgba(15, 23, 42, 0.24));
+  filter: drop-shadow(0 8px 14px rgba(15, 23, 42, 0.26));
   transition: transform 200ms cubic-bezier(0.34, 1.56, 0.64, 1);
 }
 
@@ -562,13 +640,11 @@
   pointer-events: auto;
   background: var(--surface-solid);
   color: var(--text-primary);
-  border: 1px solid var(--glass-border-outer);
+  border: 1.5px solid var(--anime-border);
   border-radius: 14px 14px 4px 14px;
   padding: 6px 11px;
   font-size: 11.5px;
-  max-width: 195px;
-  box-shadow:
-    inset 0 1px 0 var(--glass-inner-top),
-    0 10px 24px rgba(15, 23, 42, 0.2);
+  max-width: 205px;
+  box-shadow: 0 10px 24px rgba(15, 23, 42, 0.2);
   animation: popIn 180ms ease;
 }

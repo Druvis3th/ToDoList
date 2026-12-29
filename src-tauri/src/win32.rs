@@ -79,14 +79,11 @@ mod imp {
     use std::time::{SystemTime, UNIX_EPOCH};
 
     use windows_sys::Win32::Foundation::{BOOL, HWND, LPARAM, LRESULT, RECT, WPARAM};
-    use windows_sys::Win32::Graphics::Dwm::{
-        DwmSetWindowAttribute, DWMWA_WINDOW_CORNER_PREFERENCE, DWMWCP_ROUND,
-    };
     use windows_sys::Win32::Graphics::Gdi::{
         EnumDisplayMonitors, GetMonitorInfoW, HDC, HMONITOR, MONITORINFO,
     };
     use windows_sys::Win32::System::Diagnostics::Debug::MessageBeep;
-    use windows_sys::Win32::System::LibraryLoader::{GetModuleHandleW, GetProcAddress};
+    use windows_sys::Win32::System::LibraryLoader::GetModuleHandleW;
     use windows_sys::Win32::System::RemoteDesktop::{
         WTSRegisterSessionNotification, NOTIFY_FOR_THIS_SESSION,
     };
@@ -113,62 +110,6 @@ mod imp {
     const DESKTOP_SUBCLASS_ID: usize = 0xD357_0001;
     static ALLOW_RAISE_UNTIL_MS: AtomicI64 = AtomicI64::new(0);
     static UNLOCK_CALLBACK: OnceLock<Box<dyn Fn() + Send + Sync>> = OnceLock::new();
-
-    #[repr(C)]
-    struct AccentPolicy {
-        accent_state: u32,
-        accent_flags: u32,
-        gradient_color: u32,
-        animation_id: u32,
-    }
-
-    #[repr(C)]
-    struct WindowCompositionAttribData {
-        attrib: u32,
-        pv_data: *mut c_void,
-        cb_data: usize,
-    }
-
-    const WCA_ACCENT_POLICY: u32 = 19;
-    const ACCENT_ENABLE_BLURBEHIND: u32 = 3;
-
-    unsafe fn set_window_accent(hwnd: HWND, accent_state: u32, gradient_color: u32) {
-        let user32_name = wide_null("user32.dll");
-        let hmod = GetModuleHandleW(user32_name.as_ptr());
-        if hmod.is_null() {
-            return;
-        }
-        let proc = GetProcAddress(hmod, b"SetWindowCompositionAttribute\0".as_ptr());
-        let Some(func) = proc else {
-            return;
-        };
-        let set_wca: unsafe extern "system" fn(HWND, *mut WindowCompositionAttribData) -> BOOL =
-            std::mem::transmute(func);
-        let mut policy = AccentPolicy {
-            accent_state,
-            accent_flags: 0,
-            gradient_color,
-            animation_id: 0,
-        };
-        let mut data = WindowCompositionAttribData {
-            attrib: WCA_ACCENT_POLICY,
-            pv_data: (&mut policy as *mut AccentPolicy) as *mut c_void,
-            cb_data: size_of::<AccentPolicy>(),
-        };
-        let _ = set_wca(hwnd, &mut data);
-    }
-
-    unsafe fn apply_liquid_glass_acrylic(hwnd: HWND) {
-        // Pure crystal-clear DWM blur-behind (zero milky Acrylic white-haze) + Win11 rounded corners
-        let pref = DWMWCP_ROUND as u32;
-        let _ = DwmSetWindowAttribute(
-            hwnd,
-            DWMWA_WINDOW_CORNER_PREFERENCE as u32,
-            (&pref as *const u32) as *const c_void,
-            size_of::<u32>() as u32,
-        );
-        set_window_accent(hwnd, ACCENT_ENABLE_BLURBEHIND, 0);
-    }
 
     fn now_ms() -> i64 {
         SystemTime::now()
@@ -260,7 +201,6 @@ mod imp {
             }
 
             let _ = SetWindowSubclass(hwnd, Some(desktop_subclass_proc), DESKTOP_SUBCLASS_ID, 0);
-            apply_liquid_glass_acrylic(hwnd);
             SetWindowPos(
                 hwnd,
                 HWND_BOTTOM,

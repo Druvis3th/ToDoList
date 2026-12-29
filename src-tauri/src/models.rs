@@ -143,6 +143,14 @@ pub enum ThemeMode {
     Dark,
 }
 
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq, Default)]
+#[serde(rename_all = "snake_case")]
+pub enum VisualStyle {
+    #[default]
+    FloatingPills,
+    AnimeCard,
+}
+
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "snake_case")]
 pub enum DesktopLayerMode {
@@ -170,6 +178,8 @@ fn default_popup_mascot_size() -> u32 {
 pub struct Settings {
     pub version: u32,
     pub theme: ThemeMode,
+    #[serde(default)]
+    pub visual_style: VisualStyle,
     pub opacity: f32,
     pub locked: bool,
     pub show_desktop_mascot: bool,
@@ -192,7 +202,8 @@ impl Default for Settings {
         Self {
             version: 1,
             theme: ThemeMode::Light,
-            opacity: 0.14,
+            visual_style: VisualStyle::FloatingPills,
+            opacity: 0.82,
             locked: false,
             show_desktop_mascot: true,
             desktop_mascot_size: default_desktop_mascot_size(),

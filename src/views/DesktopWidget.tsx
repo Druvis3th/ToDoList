@@ -11,6 +11,7 @@ import {
   IconPin,
   IconPlus,
   IconSettings,
+  IconSparkles,
   IconTrash,
 } from "../components/Icons";
 import { MascotAvatar } from "../components/MascotAvatar";
@@ -129,11 +130,18 @@ export function DesktopWidget() {
   useEffect(() => {
     if (!snapshot) return;
     document.documentElement.dataset.theme = snapshot.settings.theme;
+    const mid = snapshot.settings.active_mascot_id;
+    document.documentElement.dataset.mascotTheme =
+      mid === "dafeiyu" || mid === "hajimi" ? mid : "custom";
     document.documentElement.style.setProperty(
       "--card-opacity",
       String(snapshot.settings.opacity)
     );
-  }, [snapshot?.settings.theme, snapshot?.settings.opacity]);
+  }, [
+    snapshot?.settings.theme,
+    snapshot?.settings.opacity,
+    snapshot?.settings.active_mascot_id,
+  ]);
 
   const activeMascot = useMemo(() => {
     if (!snapshot) return undefined;
@@ -168,6 +176,17 @@ export function DesktopWidget() {
     const next = await api.updateSettings({
       ...snapshot.settings,
       locked: !snapshot.settings.locked,
+    });
+    setSnapshot(next);
+  };
+
+  const handleToggleVisualStyle = async () => {
+    if (!snapshot) return;
+    const nextStyle =
+      snapshot.settings.visual_style === "anime_card" ? "floating_pills" : "anime_card";
+    const next = await api.updateSettings({
+      ...snapshot.settings,
+      visual_style: nextStyle,
     });
     setSnapshot(next);
   };
@@ -424,19 +443,37 @@ export function DesktopWidget() {
   };
 
   const desktopMascotSize = snapshot.settings.desktop_mascot_size ?? 76;
+  const visualStyle = snapshot.settings.visual_style ?? "floating_pills";
 
   return (
-    <div className="desktop-shell">
+    <div className="desktop-shell" data-visual-style={visualStyle}>
       <div className="desktop-card">
         <div
           className={`desktop-header ${snapshot.settings.locked ? "locked" : ""}`}
           onMouseDown={handleHeaderMouseDown}
         >
           <div className="desktop-title-group">
-            <span className="desktop-title">今日清单</span>
+            <span className="desktop-title">
+              今日清单
+              {visualStyle === "anime_card" && activeMascot && (
+                <span className="anime-mascot-chip">{activeMascot.name}</span>
+              )}
+            </span>
             <span className="desktop-date">{formatHeaderDate(snapshot.today)}</span>
           </div>
           <div className="desktop-header-actions">
+            <button
+              type="button"
+              className={`icon-btn ${visualStyle === "anime_card" ? "active" : ""}`}
+              title={
+                visualStyle === "anime_card"
+                  ? "当前：角色手账卡片（点击切到无框悬浮胶囊）"
+                  : "当前：无框悬浮胶囊（点击切到角色手账卡片）"
+              }
+              onClick={handleToggleVisualStyle}
+            >
+              <IconSparkles />
+            </button>
             <button
               type="button"
               className={`icon-btn ${snapshot.settings.locked ? "active" : ""}`}

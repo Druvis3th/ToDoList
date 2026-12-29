@@ -94,3 +94,12 @@ export function IconChevron({ open }: { open: boolean }) {
     </svg>
   );
 }
+
+export function IconSparkles() {
+  return (
+    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9L12 3z" />
+      <path d="M19 3v3M20.5 4.5h-3M5 18v2M6 19H4" />
+    </svg>
+  );
+}

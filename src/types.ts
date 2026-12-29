@@ -35,6 +35,7 @@ export interface Mascot {
 export type PopupStyle = "mascot" | "minimal";
 export type PopupPosition = "bottom_right" | "top_center" | "center";
 export type ThemeMode = "light" | "dark";
+export type VisualStyle = "floating_pills" | "anime_card";
 export type DesktopLayerMode = "desktop_pin" | "bottom_only";
 
 export interface WidgetBounds {
@@ -47,6 +48,7 @@ export interface WidgetBounds {
 export interface Settings {
   version: number;
   theme: ThemeMode;
+  visual_style: VisualStyle;
   opacity: number;
   locked: boolean;
   show_desktop_mascot: boolean;

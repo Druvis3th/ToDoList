@@ -183,7 +183,7 @@ pub fn merge_settings_preserving_bounds(
 }
 
 pub fn clamp_settings_values(settings: &mut Settings) {
-    settings.opacity = settings.opacity.clamp(0.0, 0.85);
+    settings.opacity = settings.opacity.clamp(0.0, 0.98);
     settings.default_snooze_minutes = settings.default_snooze_minutes.clamp(1, 120);
     settings.desktop_mascot_size = settings.desktop_mascot_size.clamp(44, 180);
     settings.popup_mascot_size = settings.popup_mascot_size.clamp(88, 240);
@@ -764,5 +764,26 @@ mod tests {
         assert!((s.opacity - 0.0).abs() < 0.001);
         assert_eq!(s.desktop_mascot_size, 180);
         assert_eq!(s.popup_mascot_size, 88);
+    }
+
+    #[test]
+    fn test_settings_visual_style_defaults_when_missing_from_legacy_json() {
+        let legacy = r#"{
+            "version": 1,
+            "theme": "light",
+            "opacity": 0.6,
+            "locked": false,
+            "show_desktop_mascot": true,
+            "desktop_layer_mode": "desktop_pin",
+            "popup_style": "mascot",
+            "active_mascot_id": "dafeiyu",
+            "popup_position": "bottom_right",
+            "sound_enabled": false,
+            "auto_start": false,
+            "default_snooze_minutes": 5,
+            "widget_bounds": null
+        }"#;
+        let parsed: Settings = serde_json::from_str(legacy).expect("parse legacy settings");
+        assert_eq!(parsed.visual_style, crate::models::VisualStyle::FloatingPills);
     }
 }

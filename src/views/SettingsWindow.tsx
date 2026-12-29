@@ -9,6 +9,7 @@ import type {
   PopupStyle,
   Settings,
   ThemeMode,
+  VisualStyle,
 } from "../types";
 import "../styles/settings.css";
 
@@ -60,6 +61,9 @@ export function SettingsWindow() {
   useEffect(() => {
     if (!snapshot) return;
     document.documentElement.dataset.theme = snapshot.settings.theme;
+    const mid = snapshot.settings.active_mascot_id;
+    document.documentElement.dataset.mascotTheme =
+      mid === "dafeiyu" || mid === "hajimi" ? mid : "custom";
     setLocalOpacity(snapshot.settings.opacity);
     setLocalDesktopSize(snapshot.settings.desktop_mascot_size ?? 76);
     setLocalPopupSize(snapshot.settings.popup_mascot_size ?? 136);
@@ -68,6 +72,7 @@ export function SettingsWindow() {
     snapshot?.settings.opacity,
     snapshot?.settings.desktop_mascot_size,
     snapshot?.settings.popup_mascot_size,
+    snapshot?.settings.active_mascot_id,
   ]);
 
   useEffect(() => {
@@ -568,8 +573,34 @@ export function SettingsWindow() {
             <div className="settings-card">
               <div className="setting-row">
                 <div className="setting-label">
-                  <strong>卡片配色主题</strong>
-                  <span>浅色或深色半透明玻璃质感</span>
+                  <strong>桌面视觉风格</strong>
+                  <span>「无框悬浮胶囊」彻底去大框更通透；「角色联动手账」随大肥鱼/哈基米自动换色</span>
+                </div>
+                <div className="segmented">
+                  {(
+                    [
+                      ["floating_pills", "无框悬浮胶囊"],
+                      ["anime_card", "角色联动手账"],
+                    ] as [VisualStyle, string][]
+                  ).map(([val, label]) => (
+                    <button
+                      key={val}
+                      type="button"
+                      className={
+                        (snapshot.settings.visual_style ?? "floating_pills") === val ? "active" : ""
+                      }
+                      onClick={() => patchSettings({ visual_style: val })}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="setting-row">
+                <div className="setting-label">
+                  <strong>明暗配色模式</strong>
+                  <span>浅色（清爽/奶油纸感）或深色（夜空/暗色胶囊）</span>
                 </div>
                 <div className="segmented">
                   {(
@@ -592,14 +623,14 @@ export function SettingsWindow() {
 
               <div className="setting-row">
                 <div className="setting-label">
-                  <strong>玻璃底色浓度（不透明度）</strong>
-                  <span>当前 {Math.round(localOpacity * 100)}%（0% 为极致通透水光玻璃，建议 0%–20%）</span>
+                  <strong>卡片 / 胶囊不透明度</strong>
+                  <span>当前 {Math.round(localOpacity * 100)}%（悬浮胶囊建议 55%–85%，手账卡片建议 82%–96%）</span>
                 </div>
                 <div className="range-row">
                   <input
                     type="range"
-                    min={0}
-                    max={0.85}
+                    min={0.15}
+                    max={0.98}
                     step={0.02}
                     value={localOpacity}
                     onChange={(e) => {

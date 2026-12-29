@@ -78,7 +78,10 @@ export function ReminderPopup() {
   useEffect(() => {
     if (!snapshot) return;
     document.documentElement.dataset.theme = snapshot.settings.theme;
-  }, [snapshot?.settings.theme]);
+    const mid = snapshot.settings.active_mascot_id;
+    document.documentElement.dataset.mascotTheme =
+      mid === "dafeiyu" || mid === "hajimi" ? mid : "custom";
+  }, [snapshot?.settings.theme, snapshot?.settings.active_mascot_id]);
 
   const currentItem: ActiveReminderItem | null = useMemo(() => {
     if (praiseText && praiseItemRef.current) return praiseItemRef.current;
