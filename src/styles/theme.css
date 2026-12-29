@@ -2,44 +2,80 @@
   color-scheme: light dark;
   --font-sans: "Segoe UI Variable", "Segoe UI", "Microsoft YaHei UI", "Microsoft YaHei", system-ui, sans-serif;
   --accent: #3b7cf6;
-  --accent-hover: #2968e2;
-  --accent-soft: rgba(59, 124, 246, 0.14);
+  --accent-hover: #2563eb;
+  --accent-soft: rgba(59, 124, 246, 0.16);
   --danger: #e5484d;
-  --danger-soft: rgba(229, 72, 77, 0.14);
-  --success: #22a06b;
+  --danger-soft: rgba(229, 72, 77, 0.16);
+  --success: #1fa36b;
   --warning: #d97706;
-  --card-opacity: 0.78;
+  --card-opacity: 0.72;
   accent-color: var(--accent);
 }
 
 :root[data-theme="light"] {
   color-scheme: light;
-  --surface-rgb: 250, 252, 255;
-  --surface-solid: #f7f9fc;
-  --surface-elevated: rgba(255, 255, 255, 0.78);
-  --surface-hover: rgba(15, 23, 42, 0.055);
+  --surface-rgb: 245, 250, 255;
+  --surface-solid: #f4f7fc;
+  --surface-elevated: rgba(255, 255, 255, 0.56);
+  --surface-hover: rgba(255, 255, 255, 0.52);
+  --glass-gradient: linear-gradient(
+    145deg,
+    rgba(255, 255, 255, 0.62) 0%,
+    rgba(236, 244, 255, 0.28) 48%,
+    rgba(218, 234, 255, 0.42) 100%
+  );
+  --glass-header-bg: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.46) 0%,
+    rgba(255, 255, 255, 0.08) 100%
+  );
+  --glass-border-outer: rgba(255, 255, 255, 0.68);
+  --glass-border-bottom: rgba(15, 23, 42, 0.14);
+  --glass-inner-top: rgba(255, 255, 255, 0.92);
+  --glass-inner-side: rgba(255, 255, 255, 0.55);
   --border-color: rgba(15, 23, 42, 0.11);
-  --border-highlight: rgba(255, 255, 255, 0.75);
-  --text-primary: #141c2b;
-  --text-secondary: #526075;
-  --text-muted: #7c899e;
-  --shadow-card: 0 12px 32px rgba(15, 23, 42, 0.16), 0 2px 6px rgba(15, 23, 42, 0.08);
-  --scrollbar-thumb: rgba(15, 23, 42, 0.24);
+  --border-highlight: rgba(255, 255, 255, 0.88);
+  --text-primary: #10192b;
+  --text-secondary: #43536b;
+  --text-muted: #6f7f96;
+  --shadow-card:
+    0 18px 42px rgba(15, 23, 42, 0.18),
+    0 4px 12px rgba(15, 23, 42, 0.09),
+    0 0 0 1px rgba(15, 23, 42, 0.06);
+  --scrollbar-thumb: rgba(15, 23, 42, 0.22);
   --scrollbar-track: transparent;
 }
 
 :root[data-theme="dark"] {
   color-scheme: dark;
-  --surface-rgb: 24, 29, 41;
-  --surface-solid: #181d29;
-  --surface-elevated: rgba(38, 46, 64, 0.78);
-  --surface-hover: rgba(255, 255, 255, 0.075);
-  --border-color: rgba(255, 255, 255, 0.12);
-  --border-highlight: rgba(255, 255, 255, 0.16);
-  --text-primary: #eef2fa;
-  --text-secondary: #a8b3c7;
-  --text-muted: #78849b;
-  --shadow-card: 0 14px 36px rgba(0, 0, 0, 0.45), 0 2px 8px rgba(0, 0, 0, 0.28);
+  --surface-rgb: 18, 24, 38;
+  --surface-solid: #161c2b;
+  --surface-elevated: rgba(255, 255, 255, 0.075);
+  --surface-hover: rgba(255, 255, 255, 0.095);
+  --glass-gradient: linear-gradient(
+    145deg,
+    rgba(148, 184, 255, 0.14) 0%,
+    rgba(24, 32, 52, 0.26) 45%,
+    rgba(72, 108, 188, 0.15) 100%
+  );
+  --glass-header-bg: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.08) 0%,
+    rgba(255, 255, 255, 0.01) 100%
+  );
+  --glass-border-outer: rgba(255, 255, 255, 0.22);
+  --glass-border-bottom: rgba(0, 0, 0, 0.42);
+  --glass-inner-top: rgba(255, 255, 255, 0.28);
+  --glass-inner-side: rgba(255, 255, 255, 0.12);
+  --border-color: rgba(255, 255, 255, 0.13);
+  --border-highlight: rgba(255, 255, 255, 0.22);
+  --text-primary: #f1f5fd;
+  --text-secondary: #adb9cf;
+  --text-muted: #7b88a1;
+  --shadow-card:
+    0 20px 46px rgba(0, 0, 0, 0.52),
+    0 5px 14px rgba(0, 0, 0, 0.34),
+    0 0 0 1px rgba(255, 255, 255, 0.06);
   --scrollbar-thumb: rgba(255, 255, 255, 0.24);
   --scrollbar-track: transparent;
 }
