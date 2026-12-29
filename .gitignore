@@ -1,0 +1,13 @@
+# Dependencies & build outputs
+node_modules/
+dist/
+src-tauri/target/
+
+# Local scratch & SDD workspace
+.superpowers/
+*.corrupt.bak
+*.tmp
+
+# OS / Editor
+.DS_Store
+Thumbs.db
