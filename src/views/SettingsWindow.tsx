@@ -1,0 +1,600 @@
+import { useEffect, useMemo, useState } from "react";
+import { api, subscribeSnapshot } from "../api";
+import { MascotAvatar } from "../components/MascotAvatar";
+import type {
+  AppSnapshot,
+  DesktopLayerMode,
+  Mascot,
+  PopupPosition,
+  PopupStyle,
+  Settings,
+  ThemeMode,
+} from "../types";
+import "../styles/settings.css";
+
+type SettingsTab = "reminder" | "mascots" | "desktop" | "system";
+
+export function SettingsWindow() {
+  const [snapshot, setSnapshot] = useState<AppSnapshot | null>(null);
+  const [tab, setTab] = useState<SettingsTab>("reminder");
+  const [banner, setBanner] = useState<{ text: string; isError?: boolean } | null>(null);
+
+  // Mascot editing state
+  const [selectedMascotId, setSelectedMascotId] = useState<string>("dafeiyu");
+  const [editName, setEditName] = useState("");
+  const [editInitial, setEditInitial] = useState("");
+  const [editSnooze, setEditSnooze] = useState("");
+  const [editComplete, setEditComplete] = useState("");
+
+  // New custom mascot form
+  const [showAddMascot, setShowAddMascot] = useState(false);
+  const [newName, setNewName] = useState("");
+  const [newImagePath, setNewImagePath] = useState("");
+  const [newInitial, setNewInitial] = useState("到点啦！快去处理这件事哦～");
+  const [newSnooze, setNewSnooze] = useState("已经推迟过啦，这次别再忘咯！");
+  const [newComplete, setNewComplete] = useState("太棒啦，顺利完成！");
+
+  useEffect(() => {
+    let active = true;
+    api.getSnapshot().then((snap) => {
+      if (active) {
+        setSnapshot(snap);
+        setSelectedMascotId(snap.settings.active_mascot_id);
+      }
+    });
+    const unlisten = subscribeSnapshot((snap) => {
+      if (active) setSnapshot(snap);
+    });
+    return () => {
+      active = false;
+      unlisten.then((u) => u());
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!snapshot) return;
+    document.documentElement.dataset.theme = snapshot.settings.theme;
+  }, [snapshot?.settings.theme]);
+
+  const editingMascot: Mascot | undefined = useMemo(() => {
+    if (!snapshot) return undefined;
+    return (
+      snapshot.mascots.find((m) => m.id === selectedMascotId) ?? snapshot.mascots[0]
+    );
+  }, [snapshot, selectedMascotId]);
+
+  useEffect(() => {
+    if (!editingMascot) return;
+    setEditName(editingMascot.name);
+    setEditInitial(editingMascot.lines.initial.join("\n"));
+    setEditSnooze(editingMascot.lines.snooze.join("\n"));
+    setEditComplete(editingMascot.lines.complete.join("\n"));
+  }, [editingMascot?.id]);
+
+  const flash = (text: string, isError = false) => {
+    setBanner({ text, isError });
+    window.setTimeout(() => {
+      setBanner((prev) => (prev?.text === text ? null : prev));
+    }, 3000);
+  };
+
+  if (!snapshot) return null;
+
+  const patchSettings = async (patch: Partial<Settings>) => {
+    try {
+      const next = await api.updateSettings({ ...snapshot.settings, ...patch });
+      setSnapshot(next);
+    } catch (err) {
+      flash(String(err), true);
+    }
+  };
+
+  const handleSaveMascot = async () => {
+    if (!editingMascot) return;
+    try {
+      const next = await api.updateMascot({
+        ...editingMascot,
+        name: editName,
+        lines: {
+          initial: editInitial.split(/\r?\n/).map((s) => s.trim()).filter(Boolean),
+          snooze: editSnooze.split(/\r?\n/).map((s) => s.trim()).filter(Boolean),
+          complete: editComplete.split(/\r?\n/).map((s) => s.trim()).filter(Boolean),
+        },
+      });
+      setSnapshot(next);
+      flash(`已保存「${editName}」的台词设置`);
+    } catch (err) {
+      flash(String(err), true);
+    }
+  };
+
+  const handlePickImage = async () => {
+    const picked = await api.pickFile("选择角色立绘图片", "角色图片", ["png", "gif", "webp"]);
+    if (picked) {
+      setNewImagePath(picked);
+    }
+  };
+
+  const handleCreateMascot = async () => {
+    if (!newName.trim() || !newImagePath.trim()) {
+      flash("请填写角色名称并选择本地 PNG/GIF/WebP 图片", true);
+      return;
+    }
+    try {
+      const next = await api.addCustomMascot(newName.trim(), newImagePath.trim(), {
+        initial: newInitial.split(/\r?\n/).map((s) => s.trim()).filter(Boolean),
+        snooze: newSnooze.split(/\r?\n/).map((s) => s.trim()).filter(Boolean),
+        complete: newComplete.split(/\r?\n/).map((s) => s.trim()).filter(Boolean),
+      });
+      setSnapshot(next);
+      setSelectedMascotId(next.settings.active_mascot_id);
+      setShowAddMascot(false);
+      setNewName("");
+      setNewImagePath("");
+      flash("自定义角色导入成功并已设为当前角色！");
+    } catch (err) {
+      flash(String(err), true);
+    }
+  };
+
+  const handleDeleteMascot = async (id: string) => {
+    try {
+      const next = await api.deleteMascot(id);
+      setSnapshot(next);
+      setSelectedMascotId(next.settings.active_mascot_id);
+      flash("已删除自定义角色");
+    } catch (err) {
+      flash(String(err), true);
+    }
+  };
+
+  const handleImportHolidays = async () => {
+    const picked = await api.pickFile("选择中国法定节假日 JSON 文件", "节假日 JSON", ["json"]);
+    if (picked) {
+      try {
+        const next = await api.importHolidayCalendar(picked);
+        setSnapshot(next);
+        flash(`节假日日历已更新：${next.holidays.label}`);
+      } catch (err) {
+        flash(String(err), true);
+      }
+    }
+  };
+
+  return (
+    <div className="settings-shell">
+      <nav className="settings-nav">
+        <div className="settings-brand">DeskTodo 设置</div>
+        {(
+          [
+            ["reminder", "提醒与弹窗"],
+            ["mascots", "角色与台词"],
+            ["desktop", "桌面外观"],
+            ["system", "系统与节假日"],
+          ] as [SettingsTab, string][]
+        ).map(([key, label]) => (
+          <button
+            key={key}
+            type="button"
+            className={`settings-nav-btn ${tab === key ? "active" : ""}`}
+            onClick={() => setTab(key)}
+          >
+            {label}
+          </button>
+        ))}
+      </nav>
+
+      <main className="settings-content scroller">
+        {banner && (
+          <div className={`status-banner ${banner.isError ? "error" : ""}`}>
+            {banner.text}
+          </div>
+        )}
+
+        {tab === "reminder" && (
+          <>
+            <h2 className="settings-section-title">提醒与弹窗</h2>
+            <div className="settings-card">
+              <div className="setting-row">
+                <div className="setting-label">
+                  <strong>提醒卡片样式</strong>
+                  <span>切换二次元角色气泡或极简纯卡片</span>
+                </div>
+                <div className="segmented">
+                  {(
+                    [
+                      ["mascot", "二次元气泡"],
+                      ["minimal", "极简卡片"],
+                    ] as [PopupStyle, string][]
+                  ).map(([val, label]) => (
+                    <button
+                      key={val}
+                      type="button"
+                      className={snapshot.settings.popup_style === val ? "active" : ""}
+                      onClick={() => patchSettings({ popup_style: val })}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="setting-row">
+                <div className="setting-label">
+                  <strong>弹窗出现位置</strong>
+                  <span>置顶显示且不强抢键盘焦点</span>
+                </div>
+                <div className="segmented">
+                  {(
+                    [
+                      ["bottom_right", "右下角"],
+                      ["top_center", "顶部居中"],
+                      ["center", "屏幕正中"],
+                    ] as [PopupPosition, string][]
+                  ).map(([val, label]) => (
+                    <button
+                      key={val}
+                      type="button"
+                      className={snapshot.settings.popup_position === val ? "active" : ""}
+                      onClick={() => patchSettings({ popup_position: val })}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="setting-row">
+                <div className="setting-label">
+                  <strong>默认稍后提醒时长</strong>
+                  <span>弹窗中一键推迟的默认分钟数</span>
+                </div>
+                <div className="segmented">
+                  {[5, 10, 15].map((mins) => (
+                    <button
+                      key={mins}
+                      type="button"
+                      className={
+                        snapshot.settings.default_snooze_minutes === mins ? "active" : ""
+                      }
+                      onClick={() => patchSettings({ default_snooze_minutes: mins })}
+                    >
+                      {mins} 分钟
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="setting-row">
+                <div className="setting-label">
+                  <strong>轻提示音</strong>
+                  <span>默认关闭（办公室静音防社死），开启后弹出时轻响一声系统提示音</span>
+                </div>
+                <input
+                  type="checkbox"
+                  checked={snapshot.settings.sound_enabled}
+                  onChange={(e) => patchSettings({ sound_enabled: e.target.checked })}
+                />
+              </div>
+
+              <div className="setting-row">
+                <div className="setting-label">
+                  <strong>实时预览弹窗效果</strong>
+                  <span>立刻弹出一次测试卡片查看当前角色与位置</span>
+                </div>
+                <button
+                  type="button"
+                  className="btn-primary"
+                  onClick={() => api.triggerTestReminder()}
+                >
+                  测试提醒弹窗
+                </button>
+              </div>
+            </div>
+          </>
+        )}
+
+        {tab === "mascots" && (
+          <>
+            <div className="setting-row">
+              <h2 className="settings-section-title">角色与台词</h2>
+              <button
+                type="button"
+                className="btn-primary"
+                onClick={() => setShowAddMascot((v) => !v)}
+              >
+                {showAddMascot ? "收起导入" : "+ 导入自定义角色"}
+              </button>
+            </div>
+
+            {showAddMascot && (
+              <div className="settings-card">
+                <div className="field-group">
+                  <label>角色名称</label>
+                  <input
+                    className="text-input"
+                    placeholder="例如：我的桌宠 / 摸鱼猫"
+                    value={newName}
+                    onChange={(e) => setNewName(e.target.value)}
+                  />
+                </div>
+                <div className="field-group">
+                  <label>立绘图片（支持透明 PNG / 动图 GIF / WebP，最大 15MB）</label>
+                  <div style={{ display: "flex", gap: 8 }}>
+                    <input
+                      className="text-input"
+                      readOnly
+                      placeholder="点击右侧按钮选择本地图片..."
+                      value={newImagePath}
+                    />
+                    <button type="button" className="btn-outline" onClick={handlePickImage}>
+                      选择文件
+                    </button>
+                  </div>
+                </div>
+                <div className="field-group">
+                  <label>首次提醒台词（每行一句）</label>
+                  <textarea
+                    className="text-area"
+                    value={newInitial}
+                    onChange={(e) => setNewInitial(e.target.value)}
+                  />
+                </div>
+                <div className="field-group">
+                  <label>推迟后再弹催促台词（每行一句）</label>
+                  <textarea
+                    className="text-area"
+                    value={newSnooze}
+                    onChange={(e) => setNewSnooze(e.target.value)}
+                  />
+                </div>
+                <div className="field-group">
+                  <label>点击「已完成」夸奖台词（每行一句）</label>
+                  <textarea
+                    className="text-area"
+                    value={newComplete}
+                    onChange={(e) => setNewComplete(e.target.value)}
+                  />
+                </div>
+                <div style={{ display: "flex", justifyContent: "flex-end", gap: 8 }}>
+                  <button
+                    type="button"
+                    className="btn-outline"
+                    onClick={() => setShowAddMascot(false)}
+                  >
+                    取消
+                  </button>
+                  <button type="button" className="btn-primary" onClick={handleCreateMascot}>
+                    确认导入并启用
+                  </button>
+                </div>
+              </div>
+            )}
+
+            <div className="mascot-grid">
+              {snapshot.mascots.map((m) => {
+                const isActive = snapshot.settings.active_mascot_id === m.id;
+                return (
+                  <button
+                    key={m.id}
+                    type="button"
+                    className={`mascot-card ${isActive ? "active" : ""}`}
+                    onClick={() => {
+                      setSelectedMascotId(m.id);
+                      patchSettings({ active_mascot_id: m.id });
+                    }}
+                  >
+                    <MascotAvatar mascot={m} size={68} />
+                    <span className="mascot-card-name">{m.name}</span>
+                    <span className="mascot-card-tag">
+                      {isActive ? "当前使用中" : m.builtin ? "内置角色" : "自定义"}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+
+            {editingMascot && (
+              <div className="settings-card">
+                <div className="setting-row">
+                  <strong>编辑「{editingMascot.name}」的台词</strong>
+                  <div style={{ display: "flex", gap: 8 }}>
+                    {!editingMascot.builtin && (
+                      <button
+                        type="button"
+                        className="btn-danger-outline"
+                        onClick={() => handleDeleteMascot(editingMascot.id)}
+                      >
+                        删除角色
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      className="btn-outline"
+                      onClick={() => api.triggerTestReminder()}
+                    >
+                      预览效果
+                    </button>
+                  </div>
+                </div>
+                <div className="field-group">
+                  <label>显示名称</label>
+                  <input
+                    className="text-input"
+                    value={editName}
+                    onChange={(e) => setEditName(e.target.value)}
+                  />
+                </div>
+                <div className="field-group">
+                  <label>首次提醒台词（每行一句，随机轮播）</label>
+                  <textarea
+                    className="text-area"
+                    value={editInitial}
+                    onChange={(e) => setEditInitial(e.target.value)}
+                  />
+                </div>
+                <div className="field-group">
+                  <label>推迟后催促台词（每行一句）</label>
+                  <textarea
+                    className="text-area"
+                    value={editSnooze}
+                    onChange={(e) => setEditSnooze(e.target.value)}
+                  />
+                </div>
+                <div className="field-group">
+                  <label>完成后夸奖台词（每行一句）</label>
+                  <textarea
+                    className="text-area"
+                    value={editComplete}
+                    onChange={(e) => setEditComplete(e.target.value)}
+                  />
+                </div>
+                <div style={{ display: "flex", justifyContent: "flex-end" }}>
+                  <button type="button" className="btn-primary" onClick={handleSaveMascot}>
+                    保存台词修改
+                  </button>
+                </div>
+              </div>
+            )}
+          </>
+        )}
+
+        {tab === "desktop" && (
+          <>
+            <h2 className="settings-section-title">桌面外观与交互</h2>
+            <div className="settings-card">
+              <div className="setting-row">
+                <div className="setting-label">
+                  <strong>卡片配色主题</strong>
+                  <span>浅色或深色半透明玻璃质感</span>
+                </div>
+                <div className="segmented">
+                  {(
+                    [
+                      ["light", "浅色"],
+                      ["dark", "深色"],
+                    ] as [ThemeMode, string][]
+                  ).map(([val, label]) => (
+                    <button
+                      key={val}
+                      type="button"
+                      className={snapshot.settings.theme === val ? "active" : ""}
+                      onClick={() => patchSettings({ theme: val })}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="setting-row">
+                <div className="setting-label">
+                  <strong>卡片不透明度</strong>
+                  <span>当前 {Math.round(snapshot.settings.opacity * 100)}%</span>
+                </div>
+                <div className="range-row">
+                  <input
+                    type="range"
+                    min={0.35}
+                    max={0.95}
+                    step={0.02}
+                    value={snapshot.settings.opacity}
+                    onChange={(e) => patchSettings({ opacity: Number(e.target.value) })}
+                  />
+                </div>
+              </div>
+
+              <div className="setting-row">
+                <div className="setting-label">
+                  <strong>桌面清单小角色挂件</strong>
+                  <span>在桌面清单右上角显示当前角色的迷你立绘</span>
+                </div>
+                <input
+                  type="checkbox"
+                  checked={snapshot.settings.show_desktop_mascot}
+                  onChange={(e) =>
+                    patchSettings({ show_desktop_mascot: e.target.checked })
+                  }
+                />
+              </div>
+
+              <div className="setting-row">
+                <div className="setting-label">
+                  <strong>锁定桌面位置</strong>
+                  <span>锁定后不可拖动标题栏，防止点击桌面图标时误触</span>
+                </div>
+                <input
+                  type="checkbox"
+                  checked={snapshot.settings.locked}
+                  onChange={(e) => patchSettings({ locked: e.target.checked })}
+                />
+              </div>
+
+              <div className="setting-row">
+                <div className="setting-label">
+                  <strong>桌面底层常驻策略</strong>
+                  <span>推荐「桌面锚定」可防 Win+D 最小化；如遇系统兼容异常可切换「仅置底」</span>
+                </div>
+                <div className="segmented">
+                  {(
+                    [
+                      ["desktop_pin", "桌面锚定"],
+                      ["bottom_only", "仅置底"],
+                    ] as [DesktopLayerMode, string][]
+                  ).map(([val, label]) => (
+                    <button
+                      key={val}
+                      type="button"
+                      className={
+                        snapshot.settings.desktop_layer_mode === val ? "active" : ""
+                      }
+                      onClick={() => patchSettings({ desktop_layer_mode: val })}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </div>
+          </>
+        )}
+
+        {tab === "system" && (
+          <>
+            <h2 className="settings-section-title">系统与节假日</h2>
+            <div className="settings-card">
+              <div className="setting-row">
+                <div className="setting-label">
+                  <strong>开机自动启动</strong>
+                  <span>登录 Windows 后自动在桌面底层加载清单</span>
+                </div>
+                <input
+                  type="checkbox"
+                  checked={snapshot.settings.auto_start}
+                  onChange={(e) => patchSettings({ auto_start: e.target.checked })}
+                />
+              </div>
+
+              <div className="setting-row">
+                <div className="setting-label">
+                  <strong>中国法定节假日与调休表</strong>
+                  <span>
+                    {snapshot.holidays.label}（已收录 {snapshot.holidays.off_days.length} 天休假 /{" "}
+                    {snapshot.holidays.work_days.length} 天调休补班）
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  className="btn-outline"
+                  onClick={handleImportHolidays}
+                >
+                  导入 JSON 更新
+                </button>
+              </div>
+            </div>
+          </>
+        )}
+      </main>
+    </div>
+  );
+}

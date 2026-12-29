@@ -543,6 +543,19 @@ pub fn open_settings_window(app: AppHandle) -> Result<(), String> {
     windows::open_settings_window(&app)
 }
 
+#[tauri::command]
+pub async fn pick_file(
+    title: String,
+    filter_name: String,
+    extensions: Vec<String>,
+) -> Result<Option<String>, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        crate::win32::pick_file_dialog(&title, &filter_name, &extensions)
+    })
+    .await
+    .map_err(|e| format!("打开文件对话框失败: {e}"))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

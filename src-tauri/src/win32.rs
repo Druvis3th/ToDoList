@@ -87,6 +87,10 @@ mod imp {
     use windows_sys::Win32::System::RemoteDesktop::{
         WTSRegisterSessionNotification, NOTIFY_FOR_THIS_SESSION,
     };
+    use windows_sys::Win32::UI::Controls::Dialogs::{
+        GetOpenFileNameW, OFN_EXPLORER, OFN_FILEMUSTEXIST, OFN_NOCHANGEDIR, OFN_PATHMUSTEXIST,
+        OPENFILENAMEW,
+    };
     use windows_sys::Win32::UI::Shell::{DefSubclassProc, SetWindowSubclass};
     use windows_sys::Win32::UI::WindowsAndMessaging::{
         CreateWindowExW, DefWindowProcW, DispatchMessageW, EnumWindows, FindWindowExW,
@@ -415,6 +419,51 @@ mod imp {
             let _ = MessageBeep(MB_OK);
         }
     }
+
+    pub fn pick_file_dialog(
+        title: &str,
+        filter_name: &str,
+        extensions: &[String],
+    ) -> Option<String> {
+        let pattern = if extensions.is_empty() {
+            "*.*".to_string()
+        } else {
+            extensions
+                .iter()
+                .map(|e| format!("*.{}", e.trim_start_matches('.')))
+                .collect::<Vec<_>>()
+                .join(";")
+        };
+        let label = format!("{filter_name} ({pattern})");
+        let mut filter: Vec<u16> = Vec::new();
+        filter.extend(label.encode_utf16());
+        filter.push(0);
+        filter.extend(pattern.encode_utf16());
+        filter.push(0);
+        filter.push(0);
+
+        let title_w = wide_null(title);
+        let mut file_buf: Vec<u16> = vec![0; 4096];
+
+        unsafe {
+            let mut ofn: OPENFILENAMEW = zeroed();
+            ofn.lStructSize = size_of::<OPENFILENAMEW>() as u32;
+            ofn.lpstrFilter = filter.as_ptr();
+            ofn.lpstrFile = file_buf.as_mut_ptr();
+            ofn.nMaxFile = file_buf.len() as u32;
+            ofn.lpstrTitle = title_w.as_ptr();
+            ofn.Flags = OFN_EXPLORER | OFN_FILEMUSTEXIST | OFN_PATHMUSTEXIST | OFN_NOCHANGEDIR;
+
+            if GetOpenFileNameW(&mut ofn) != 0 {
+                let len = file_buf.iter().position(|&c| c == 0).unwrap_or(file_buf.len());
+                let path = String::from_utf16_lossy(&file_buf[..len]);
+                if !path.is_empty() {
+                    return Some(path);
+                }
+            }
+        }
+        None
+    }
 }
 
 #[cfg(not(target_os = "windows"))]
@@ -439,12 +488,19 @@ mod imp {
     }
     pub fn start_session_unlock_listener<F: Fn() + Send + Sync + 'static>(_cb: F) {}
     pub fn play_subtle_chime() {}
+    pub fn pick_file_dialog(
+        _title: &str,
+        _filter_name: &str,
+        _extensions: &[String],
+    ) -> Option<String> {
+        None
+    }
 }
 
 pub use imp::{
     all_monitor_work_areas, apply_desktop_widget_win32, apply_popup_noactivate_topmost,
-    bring_desktop_widget_to_front_once, play_subtle_chime, primary_monitor_work_area,
-    reassert_popup_topmost, start_session_unlock_listener,
+    bring_desktop_widget_to_front_once, pick_file_dialog, play_subtle_chime,
+    primary_monitor_work_area, reassert_popup_topmost, start_session_unlock_listener,
 };
 
 #[cfg(test)]

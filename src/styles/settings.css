@@ -1,0 +1,250 @@
+.settings-shell {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  background: var(--surface-solid);
+  color: var(--text-primary);
+}
+
+.settings-nav {
+  width: 168px;
+  flex-shrink: 0;
+  border-right: 1px solid var(--border-color);
+  padding: 18px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.settings-brand {
+  padding: 0 10px 14px 10px;
+  font-size: 16px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+
+.settings-nav-btn {
+  border: none;
+  background: transparent;
+  text-align: left;
+  padding: 9px 12px;
+  border-radius: 9px;
+  cursor: pointer;
+  color: var(--text-secondary);
+  font-weight: 500;
+  transition: background 120ms ease, color 120ms ease;
+}
+
+.settings-nav-btn:hover {
+  background: var(--surface-hover);
+  color: var(--text-primary);
+}
+
+.settings-nav-btn.active {
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-weight: 700;
+}
+
+.settings-content {
+  flex: 1;
+  min-width: 0;
+  padding: 20px 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.settings-section-title {
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.settings-card {
+  border: 1px solid var(--border-color);
+  border-radius: 12px;
+  padding: 14px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  background: var(--surface-elevated);
+}
+
+.setting-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.setting-label {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.setting-label strong {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.setting-label span {
+  font-size: 11.5px;
+  color: var(--text-secondary);
+}
+
+.segmented {
+  display: inline-flex;
+  padding: 3px;
+  border-radius: 9px;
+  background: var(--surface-hover);
+  gap: 3px;
+}
+
+.segmented button {
+  border: none;
+  background: transparent;
+  padding: 5px 12px;
+  border-radius: 7px;
+  font-size: 12px;
+  cursor: pointer;
+  color: var(--text-secondary);
+}
+
+.segmented button.active {
+  background: var(--surface-solid);
+  color: var(--text-primary);
+  font-weight: 600;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12);
+}
+
+.btn-primary {
+  border: none;
+  border-radius: 9px;
+  padding: 7px 14px;
+  background: var(--accent);
+  color: #fff;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.btn-primary:hover {
+  background: var(--accent-hover);
+}
+
+.btn-outline {
+  border: 1px solid var(--border-color);
+  border-radius: 9px;
+  padding: 6px 12px;
+  background: transparent;
+  cursor: pointer;
+  font-weight: 500;
+}
+
+.btn-outline:hover {
+  background: var(--surface-hover);
+}
+
+.btn-danger-outline {
+  border: 1px solid var(--danger);
+  border-radius: 9px;
+  padding: 6px 12px;
+  background: transparent;
+  color: var(--danger);
+  cursor: pointer;
+}
+
+.mascot-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(128px, 1fr));
+  gap: 10px;
+}
+
+.mascot-card {
+  border: 1.5px solid var(--border-color);
+  border-radius: 12px;
+  padding: 10px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+  background: transparent;
+  transition: border-color 140ms ease, background 140ms ease;
+}
+
+.mascot-card:hover {
+  background: var(--surface-hover);
+}
+
+.mascot-card.active {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.mascot-card-name {
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
+.mascot-card-tag {
+  font-size: 10.5px;
+  color: var(--text-muted);
+}
+
+.field-group {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.field-group label {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+
+.text-input,
+.text-area {
+  width: 100%;
+  border: 1px solid var(--border-color);
+  border-radius: 8px;
+  padding: 7px 10px;
+  background: var(--surface-solid);
+  outline: none;
+}
+
+.text-input:focus,
+.text-area:focus {
+  border-color: var(--accent);
+}
+
+.text-area {
+  resize: vertical;
+  min-height: 58px;
+  line-height: 1.45;
+}
+
+.status-banner {
+  padding: 8px 12px;
+  border-radius: 9px;
+  font-size: 12px;
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.status-banner.error {
+  background: var(--danger-soft);
+  color: var(--danger);
+}
+
+.range-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 190px;
+}
+
+.range-row input[type="range"] {
+  flex: 1;
+}

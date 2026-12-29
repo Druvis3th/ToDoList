@@ -21,7 +21,6 @@ pub fn run() {
             tauri_plugin_autostart::MacosLauncher::LaunchAgent,
             None,
         ))
-        .plugin(tauri_plugin_dialog::init())
         .setup(|app| {
             let app_data_dir = app
                 .path()
@@ -102,6 +101,7 @@ pub fn run() {
             commands::delete_mascot,
             commands::import_holiday_calendar,
             commands::open_settings_window,
+            commands::pick_file,
         ])
         .run(tauri::generate_context!())
         .expect("error while running DeskTodo");

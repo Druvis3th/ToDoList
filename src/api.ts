@@ -64,6 +64,8 @@ export const api = {
   importHolidayCalendar: (filePath: string) =>
     invoke<AppSnapshot>("import_holiday_calendar", { filePath }),
   openSettingsWindow: () => invoke<void>("open_settings_window"),
+  pickFile: (title: string, filterName: string, extensions: string[]) =>
+    invoke<string | null>("pick_file", { title, filterName, extensions }),
 };
 
 export function subscribeSnapshot(cb: (snapshot: AppSnapshot) => void): Promise<UnlistenFn> {
