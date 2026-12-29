@@ -4,6 +4,7 @@ import { MascotAvatar } from "../components/MascotAvatar";
 import type {
   AppSnapshot,
   DesktopLayerMode,
+  DesktopMascotPosition,
   Mascot,
   PopupPosition,
   PopupStyle,
@@ -423,18 +424,47 @@ export function SettingsWindow() {
 
             <div className="settings-card">
               <div className="setting-row">
-                <strong>二次元形象尺寸</strong>
+                <strong>二次元形象位置与尺寸</strong>
                 <button
                   type="button"
                   className="btn-outline"
                   onClick={() => {
                     setLocalDesktopSize(76);
                     setLocalPopupSize(136);
-                    patchSettings({ desktop_mascot_size: 76, popup_mascot_size: 136 });
+                    patchSettings({
+                      desktop_mascot_position: "top",
+                      desktop_mascot_size: 76,
+                      popup_mascot_size: 136,
+                    });
                   }}
                 >
-                  恢复默认大小
+                  恢复默认
                 </button>
+              </div>
+              <div className="setting-row">
+                <div className="setting-label">
+                  <strong>桌面挂件位置</strong>
+                  <span>「置于最上面」趴在清单顶部永不挡列表；「置于右下角」贴合角落悬浮</span>
+                </div>
+                <div className="segmented">
+                  {(
+                    [
+                      ["top", "置于最上面"],
+                      ["bottom_right", "置于右下角"],
+                    ] as [DesktopMascotPosition, string][]
+                  ).map(([val, label]) => (
+                    <button
+                      key={val}
+                      type="button"
+                      className={
+                        (snapshot.settings.desktop_mascot_position ?? "top") === val ? "active" : ""
+                      }
+                      onClick={() => patchSettings({ desktop_mascot_position: val })}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
               </div>
               <div className="setting-row">
                 <div className="setting-label">

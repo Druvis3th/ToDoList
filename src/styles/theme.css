@@ -14,53 +14,71 @@
   accent-color: var(--accent);
 }
 
-/* Role-linked color palettes (大肥鱼 sea-salt blue / 哈基米 starry lavender-gold / custom warm) */
+/* Role-linked anime color palettes (大肥鱼 sea-salt blue / 哈基米 starry lavender-gold / custom) */
 :root[data-mascot-theme="dafeiyu"] {
   --accent: #356cf6;
   --accent-hover: #2457dc;
-  --accent-soft: rgba(53, 108, 246, 0.15);
-  --accent-ring: rgba(56, 189, 248, 0.38);
-  --accent-badge-bg: linear-gradient(135deg, #3b7cf6 0%, #38bdf8 100%);
-  --anime-paper-rgb: 244, 249, 255;
-  --anime-paper-dark-rgb: 20, 29, 48;
-  --anime-header-light: linear-gradient(135deg, rgba(219, 238, 255, 0.92) 0%, rgba(238, 247, 255, 0.82) 100%);
-  --anime-header-dark: linear-gradient(135deg, rgba(35, 58, 102, 0.88) 0%, rgba(24, 38, 66, 0.78) 100%);
-  --anime-border-light: rgba(110, 174, 255, 0.45);
-  --anime-border-dark: rgba(96, 165, 250, 0.34);
-  --anime-shadow-light: 0 16px 38px rgba(37, 99, 235, 0.16), 0 4px 12px rgba(15, 23, 42, 0.08);
-  --anime-shadow-dark: 0 18px 42px rgba(4, 12, 32, 0.56), 0 4px 14px rgba(56, 189, 248, 0.12);
+  --accent-soft: rgba(53, 108, 246, 0.16);
+  --accent-ring: rgba(56, 189, 248, 0.44);
+  --accent-badge-bg: linear-gradient(135deg, #356cf6 0%, #38bdf8 100%);
+  --anime-paper-rgb: 247, 251, 255;
+  --anime-paper-dark-rgb: 19, 27, 46;
+  --anime-header-light: linear-gradient(135deg, #cce6ff 0%, #e6f4ff 55%, #f4faff 100%);
+  --anime-header-dark: linear-gradient(135deg, #213a6e 0%, #1a2d55 60%, #152444 100%);
+  --anime-border-light: #4b7cf5;
+  --anime-border-dark: #5e97ff;
+  --anime-lace-light: #ffffff;
+  --anime-lace-dark: #2c4a86;
+  --anime-pop-light: rgba(53, 108, 246, 0.24);
+  --anime-pop-dark: rgba(56, 189, 248, 0.28);
+  --anime-dot-light: rgba(59, 130, 246, 0.18);
+  --anime-dot-dark: rgba(96, 165, 250, 0.16);
+  --anime-shadow-light: 5px 6px 0 var(--anime-pop-light), 0 14px 32px rgba(37, 99, 235, 0.16);
+  --anime-shadow-dark: 5px 6px 0 var(--anime-pop-dark), 0 18px 40px rgba(4, 12, 32, 0.56);
 }
 
 :root[data-mascot-theme="hajimi"] {
   --accent: #7c5cfa;
   --accent-hover: #6745ec;
-  --accent-soft: rgba(124, 92, 250, 0.16);
-  --accent-ring: rgba(245, 184, 61, 0.42);
+  --accent-soft: rgba(124, 92, 250, 0.17);
+  --accent-ring: rgba(245, 184, 61, 0.48);
   --accent-badge-bg: linear-gradient(135deg, #8b6eff 0%, #f5b83d 100%);
-  --anime-paper-rgb: 250, 247, 255;
-  --anime-paper-dark-rgb: 28, 23, 48;
-  --anime-header-light: linear-gradient(135deg, rgba(236, 228, 255, 0.94) 0%, rgba(255, 246, 224, 0.85) 100%);
-  --anime-header-dark: linear-gradient(135deg, rgba(64, 48, 114, 0.88) 0%, rgba(44, 34, 76, 0.80) 100%);
-  --anime-border-light: rgba(167, 139, 250, 0.48);
-  --anime-border-dark: rgba(167, 139, 250, 0.36);
-  --anime-shadow-light: 0 16px 38px rgba(124, 92, 250, 0.17), 0 4px 12px rgba(15, 23, 42, 0.08);
-  --anime-shadow-dark: 0 18px 42px rgba(12, 8, 28, 0.58), 0 4px 14px rgba(245, 184, 61, 0.14);
+  --anime-paper-rgb: 252, 249, 255;
+  --anime-paper-dark-rgb: 28, 22, 48;
+  --anime-header-light: linear-gradient(135deg, #e5d8ff 0%, #f4ecff 55%, #fff6dd 100%);
+  --anime-header-dark: linear-gradient(135deg, #473382 0%, #342664 60%, #2a1f52 100%);
+  --anime-border-light: #8968f8;
+  --anime-border-dark: #a78bfa;
+  --anime-lace-light: #fffdf7;
+  --anime-lace-dark: #5c43a3;
+  --anime-pop-light: rgba(137, 104, 248, 0.25);
+  --anime-pop-dark: rgba(245, 184, 61, 0.26);
+  --anime-dot-light: rgba(139, 92, 246, 0.18);
+  --anime-dot-dark: rgba(196, 181, 253, 0.15);
+  --anime-shadow-light: 5px 6px 0 var(--anime-pop-light), 0 14px 32px rgba(124, 92, 250, 0.18);
+  --anime-shadow-dark: 5px 6px 0 var(--anime-pop-dark), 0 18px 40px rgba(12, 8, 28, 0.58);
 }
 
 :root[data-mascot-theme="custom"] {
-  --accent: #4f6ef7;
-  --accent-hover: #3d5be6;
-  --accent-soft: rgba(79, 110, 247, 0.15);
-  --accent-ring: rgba(148, 163, 184, 0.35);
-  --accent-badge-bg: linear-gradient(135deg, #6366f1 0%, #ec4899 100%);
-  --anime-paper-rgb: 253, 251, 247;
-  --anime-paper-dark-rgb: 26, 28, 38;
-  --anime-header-light: linear-gradient(135deg, rgba(255, 244, 238, 0.94) 0%, rgba(245, 243, 255, 0.88) 100%);
-  --anime-header-dark: linear-gradient(135deg, rgba(52, 46, 74, 0.88) 0%, rgba(32, 34, 48, 0.80) 100%);
-  --anime-border-light: rgba(148, 163, 184, 0.38);
-  --anime-border-dark: rgba(148, 163, 184, 0.28);
-  --anime-shadow-light: 0 16px 38px rgba(15, 23, 42, 0.15), 0 4px 12px rgba(15, 23, 42, 0.08);
-  --anime-shadow-dark: 0 18px 42px rgba(0, 0, 0, 0.55);
+  --accent: #ec5b8c;
+  --accent-hover: #d64577;
+  --accent-soft: rgba(236, 91, 140, 0.16);
+  --accent-ring: rgba(236, 91, 140, 0.38);
+  --accent-badge-bg: linear-gradient(135deg, #f472b6 0%, #818cf8 100%);
+  --anime-paper-rgb: 255, 251, 253;
+  --anime-paper-dark-rgb: 28, 24, 38;
+  --anime-header-light: linear-gradient(135deg, #ffe2ed 0%, #f5ebff 100%);
+  --anime-header-dark: linear-gradient(135deg, #573056 0%, #382a54 100%);
+  --anime-border-light: #e879a4;
+  --anime-border-dark: #f472b6;
+  --anime-lace-light: #ffffff;
+  --anime-lace-dark: #6b3b69;
+  --anime-pop-light: rgba(236, 91, 140, 0.22);
+  --anime-pop-dark: rgba(244, 114, 182, 0.26);
+  --anime-dot-light: rgba(236, 91, 140, 0.16);
+  --anime-dot-dark: rgba(244, 114, 182, 0.14);
+  --anime-shadow-light: 5px 6px 0 var(--anime-pop-light), 0 14px 32px rgba(15, 23, 42, 0.15);
+  --anime-shadow-dark: 5px 6px 0 var(--anime-pop-dark), 0 18px 40px rgba(0, 0, 0, 0.55);
 }
 
 :root[data-theme="light"] {
@@ -74,9 +92,12 @@
   --pill-outer-stroke: rgba(15, 23, 42, 0.09);
   --pill-shadow: 0 6px 18px rgba(15, 23, 42, 0.12), 0 1.5px 4px rgba(15, 23, 42, 0.06);
   --pill-shadow-hover: 0 10px 24px rgba(15, 23, 42, 0.16), 0 2px 6px rgba(15, 23, 42, 0.08);
-  --anime-card-rgb: var(--anime-paper-rgb, 244, 249, 255);
+  --anime-card-rgb: var(--anime-paper-rgb, 247, 251, 255);
   --anime-header-bg: var(--anime-header-light);
   --anime-border: var(--anime-border-light);
+  --anime-lace: var(--anime-lace-light);
+  --anime-pop: var(--anime-pop-light);
+  --anime-dot: var(--anime-dot-light);
   --anime-shadow: var(--anime-shadow-light);
   --border-color: rgba(15, 23, 42, 0.11);
   --border-highlight: rgba(255, 255, 255, 0.92);
@@ -99,9 +120,12 @@
   --pill-outer-stroke: rgba(0, 0, 0, 0.36);
   --pill-shadow: 0 8px 22px rgba(0, 0, 0, 0.38), 0 2px 6px rgba(0, 0, 0, 0.26);
   --pill-shadow-hover: 0 12px 28px rgba(0, 0, 0, 0.48), 0 2px 8px rgba(0, 0, 0, 0.32);
-  --anime-card-rgb: var(--anime-paper-dark-rgb, 20, 29, 48);
+  --anime-card-rgb: var(--anime-paper-dark-rgb, 19, 27, 46);
   --anime-header-bg: var(--anime-header-dark);
   --anime-border: var(--anime-border-dark);
+  --anime-lace: var(--anime-lace-dark);
+  --anime-pop: var(--anime-pop-dark);
+  --anime-dot: var(--anime-dot-dark);
   --anime-shadow: var(--anime-shadow-dark);
   --border-color: rgba(255, 255, 255, 0.13);
   --border-highlight: rgba(255, 255, 255, 0.22);

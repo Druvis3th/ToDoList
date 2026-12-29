@@ -444,9 +444,34 @@ export function DesktopWidget() {
 
   const desktopMascotSize = snapshot.settings.desktop_mascot_size ?? 76;
   const visualStyle = snapshot.settings.visual_style ?? "floating_pills";
+  const mascotPos = snapshot.settings.desktop_mascot_position ?? "top";
+  const showMascot = snapshot.settings.show_desktop_mascot && !!activeMascot;
+
+  const shellStyle =
+    showMascot && mascotPos === "top"
+      ? { paddingTop: Math.max(42, Math.round(desktopMascotSize * 0.90)) }
+      : undefined;
 
   return (
-    <div className="desktop-shell" data-visual-style={visualStyle}>
+    <div className="desktop-shell" data-visual-style={visualStyle} style={shellStyle}>
+      {showMascot && activeMascot && (
+        <div
+          className={`desktop-mascot-overlay ${
+            mascotPos === "top" ? "pos-top" : "pos-bottom-right"
+          }`}
+        >
+          {mascotBubble && <div className="desktop-mascot-bubble">{mascotBubble}</div>}
+          <button
+            type="button"
+            className="desktop-mascot-btn"
+            title={`${activeMascot.name}（点击互动，可在设置里调整位置与大小）`}
+            onClick={handleMascotClick}
+          >
+            <MascotAvatar mascot={activeMascot} size={desktopMascotSize} />
+          </button>
+        </div>
+      )}
+
       <div className="desktop-card">
         <div
           className={`desktop-header ${snapshot.settings.locked ? "locked" : ""}`}
@@ -456,7 +481,9 @@ export function DesktopWidget() {
             <span className="desktop-title">
               今日清单
               {visualStyle === "anime_card" && activeMascot && (
-                <span className="anime-mascot-chip">{activeMascot.name}</span>
+                <span className="anime-mascot-chip">
+                  {activeMascot.id === "hajimi" ? "★" : "✦"} {activeMascot.name}
+                </span>
               )}
             </span>
             <span className="desktop-date">{formatHeaderDate(snapshot.today)}</span>
@@ -569,8 +596,8 @@ export function DesktopWidget() {
         <div
           className="task-list-body scroller"
           style={
-            snapshot.settings.show_desktop_mascot && activeMascot
-              ? { paddingBottom: Math.max(24, Math.round(desktopMascotSize * 0.72)) }
+            showMascot && mascotPos === "bottom_right"
+              ? { paddingBottom: Math.max(24, Math.round(desktopMascotSize * 0.78)) }
               : undefined
           }
         >
@@ -611,20 +638,6 @@ export function DesktopWidget() {
             </div>
           )}
         </div>
-
-        {snapshot.settings.show_desktop_mascot && activeMascot && (
-          <div className="desktop-mascot-corner">
-            {mascotBubble && <div className="desktop-mascot-bubble">{mascotBubble}</div>}
-            <button
-              type="button"
-              className="desktop-mascot-btn"
-              title={`${activeMascot.name}（点击互动，可在设置里调整大小）`}
-              onClick={handleMascotClick}
-            >
-              <MascotAvatar mascot={activeMascot} size={desktopMascotSize} />
-            </button>
-          </div>
-        )}
       </div>
     </div>
   );

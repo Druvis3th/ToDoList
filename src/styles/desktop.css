@@ -162,27 +162,46 @@
 }
 
 /* ============================================================================
-   STYLE 2: ANIME CARD (角色联动手账卡片 — 奶油/晴空/星空质感，随角色自动换色)
+   STYLE 2: ANIME CARD (二次元动漫手账卡片 — 漫画描边 + 蕾丝波浪顶栏 + 网点肌理 + 角色色条)
    ============================================================================ */
+.desktop-shell[data-visual-style="anime_card"] {
+  padding: 12px 15px 15px 10px;
+}
+
 .desktop-shell[data-visual-style="anime_card"] .desktop-card {
   border-radius: 22px;
   background: rgba(var(--anime-card-rgb), var(--card-opacity));
-  border: 1.5px solid var(--anime-border);
+  border: 2px solid var(--anime-border);
   box-shadow:
-    inset 0 1.5px 0 var(--border-highlight),
+    inset 0 2px 0 var(--border-highlight),
     var(--anime-shadow);
   overflow: hidden;
 }
 
-/* Subtle dot-grid stationery paper pattern */
+/* Anime halftone manga dot screen background */
 .desktop-shell[data-visual-style="anime_card"] .desktop-card::before {
   content: "";
   position: absolute;
   inset: 0;
   pointer-events: none;
-  background-image: radial-gradient(var(--border-color) 0.85px, transparent 0.85px);
-  background-size: 16px 16px;
-  opacity: 0.45;
+  background-image:
+    radial-gradient(var(--anime-dot) 1.3px, transparent 1.3px),
+    radial-gradient(circle at 92% 92%, var(--accent-soft) 0%, transparent 48%);
+  background-size: 14px 14px, 100% 100%;
+  z-index: 0;
+}
+
+/* Subtle decorative manga sparkles watermark */
+.desktop-shell[data-visual-style="anime_card"] .desktop-card::after {
+  content: "✦ ✧";
+  position: absolute;
+  left: 14px;
+  bottom: 8px;
+  font-size: 13px;
+  letter-spacing: 6px;
+  color: var(--anime-border);
+  opacity: 0.34;
+  pointer-events: none;
   z-index: 0;
 }
 
@@ -192,75 +211,115 @@
 }
 
 .desktop-shell[data-visual-style="anime_card"] .desktop-header {
-  padding: 13px 15px 11px 16px;
+  position: relative;
+  padding: 13px 15px 16px 16px;
   background: var(--anime-header-bg);
-  border-bottom: 1px dashed var(--anime-border);
+  border-bottom: none;
+}
+
+/* Cute anime scalloped maid-headband lace trim under header */
+.desktop-shell[data-visual-style="anime_card"] .desktop-header::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -1px;
+  height: 9px;
+  background-image: radial-gradient(circle at 9px 0, var(--anime-lace) 7px, transparent 7.6px);
+  background-size: 18px 9px;
+  background-repeat: repeat-x;
+  filter: drop-shadow(0 1.5px 0 var(--anime-border));
+  pointer-events: none;
 }
 
 .desktop-shell[data-visual-style="anime_card"] .desktop-title-group {
   flex-direction: column;
-  gap: 1px;
+  gap: 2px;
+}
+
+.desktop-shell[data-visual-style="anime_card"] .desktop-title {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
 }
 
 .anime-mascot-chip {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
-  margin-left: 6px;
-  padding: 1px 7px;
+  gap: 3px;
+  padding: 2px 9px;
   border-radius: 999px;
   background: var(--accent-badge-bg);
   color: #fff;
-  font-size: 10px;
-  font-weight: 700;
-  letter-spacing: 0.02em;
-  vertical-align: middle;
-  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.14);
+  border: 1.5px solid #fff;
+  font-size: 10.5px;
+  font-weight: 800;
+  letter-spacing: 0.03em;
+  box-shadow: 2px 2.5px 0 var(--anime-pop);
+}
+
+.desktop-shell[data-visual-style="anime_card"] .desktop-header-actions .icon-btn {
+  width: 28px;
+  height: 28px;
+  border-radius: 10px;
+  background: rgba(var(--surface-rgb), 0.78);
+  border: 1.5px solid var(--anime-border);
+  box-shadow: 2px 2px 0 var(--anime-pop);
 }
 
 .desktop-shell[data-visual-style="anime_card"] .quick-add {
-  padding: 10px 13px 8px 13px;
+  padding: 13px 13px 8px 13px;
 }
 
 .desktop-shell[data-visual-style="anime_card"] .quick-add-row {
-  border-radius: 13px;
-  padding: 4px 6px 4px 11px;
-  background: rgba(var(--surface-rgb), 0.78);
-  border: 1px solid var(--anime-border);
-  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
+  border-radius: 14px;
+  padding: 5px 7px 5px 12px;
+  background: rgba(var(--surface-rgb), 0.90);
+  border: 1.8px solid var(--anime-border);
+  box-shadow: 3px 3px 0 var(--anime-pop);
 }
 
 .desktop-shell[data-visual-style="anime_card"] .quick-add-schedule {
-  border-radius: 12px;
-  background: rgba(var(--surface-rgb), 0.85);
-  border: 1px solid var(--anime-border);
+  border-radius: 13px;
+  background: rgba(var(--surface-rgb), 0.92);
+  border: 1.5px solid var(--anime-border);
+  box-shadow: 2px 3px 0 var(--anime-pop);
 }
 
 .desktop-shell[data-visual-style="anime_card"] .task-list-body {
-  padding: 2px 11px 14px 11px;
-  gap: 4px;
+  padding: 4px 12px 16px 12px;
+  gap: 7px;
 }
 
 .desktop-shell[data-visual-style="anime_card"] .task-item {
-  padding: 8px 10px;
-  border-radius: 12px;
-  border: 1px solid transparent;
-  background: rgba(var(--surface-rgb), 0.42);
-  transition: background 140ms ease, border-color 140ms ease, transform 140ms ease;
+  position: relative;
+  padding: 9px 11px 9px 13px;
+  border-radius: 13px;
+  border: 1.5px solid var(--border-color);
+  border-left: 4px solid var(--anime-border);
+  background: rgba(var(--surface-rgb), 0.84);
+  box-shadow: 2px 3px 0 rgba(15, 23, 42, 0.05);
+  transition: transform 150ms cubic-bezier(0.34, 1.56, 0.64, 1), border-color 140ms ease, box-shadow 140ms ease;
 }
 
 .desktop-shell[data-visual-style="anime_card"] .task-item:hover {
-  background: rgba(var(--surface-rgb), 0.82);
+  transform: translate(-1px, -1.5px);
+  background: rgba(var(--surface-rgb), 0.96);
   border-color: var(--anime-border);
+  box-shadow: 3px 4px 0 var(--anime-pop);
 }
 
 .desktop-shell[data-visual-style="anime_card"] .empty-state {
-  padding: 28px 16px;
+  padding: 24px 16px;
+  border-radius: 14px;
+  background: rgba(var(--surface-rgb), 0.68);
+  border: 1.5px dashed var(--anime-border);
 }
 
 .desktop-shell[data-visual-style="anime_card"] .collapsible-section {
   margin-top: 6px;
-  border-top: 1px dashed var(--anime-border);
+  border-top: 1.5px dashed var(--anime-border);
   padding-top: 6px;
 }
 
@@ -608,17 +667,32 @@
   color: var(--text-primary);
 }
 
-/* Bottom-right nestled mascot */
-.desktop-mascot-corner {
+/* Mascot overlay lives OUTSIDE .desktop-card so it is NEVER clipped by overflow:hidden */
+.desktop-mascot-overlay {
   position: absolute;
-  right: 8px;
-  bottom: 4px;
-  z-index: 4;
+  z-index: 12;
   display: flex;
+  pointer-events: none;
+}
+
+.desktop-mascot-overlay.pos-top {
+  top: 2px;
+  right: 20px;
+  flex-direction: row;
+  align-items: flex-end;
+  gap: 8px;
+}
+
+.desktop-mascot-overlay.pos-top .desktop-mascot-bubble {
+  margin-bottom: 18px;
+}
+
+.desktop-mascot-overlay.pos-bottom-right {
+  right: 14px;
+  bottom: 10px;
   flex-direction: column;
   align-items: flex-end;
-  gap: 5px;
-  pointer-events: none;
+  gap: 6px;
 }
 
 .desktop-mascot-btn {
@@ -628,7 +702,7 @@
   cursor: pointer;
   padding: 0;
   display: flex;
-  filter: drop-shadow(0 8px 14px rgba(15, 23, 42, 0.26));
+  filter: drop-shadow(0 8px 14px rgba(15, 23, 42, 0.24));
   transition: transform 200ms cubic-bezier(0.34, 1.56, 0.64, 1);
 }
 
@@ -640,11 +714,12 @@
   pointer-events: auto;
   background: var(--surface-solid);
   color: var(--text-primary);
-  border: 1.5px solid var(--anime-border);
+  border: 1.8px solid var(--anime-border);
   border-radius: 14px 14px 4px 14px;
   padding: 6px 11px;
   font-size: 11.5px;
+  font-weight: 550;
   max-width: 205px;
-  box-shadow: 0 10px 24px rgba(15, 23, 42, 0.2);
+  box-shadow: 3px 3px 0 var(--anime-pop), 0 8px 20px rgba(15, 23, 42, 0.16);
   animation: popIn 180ms ease;
 }

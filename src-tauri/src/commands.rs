@@ -785,5 +785,9 @@ mod tests {
         }"#;
         let parsed: Settings = serde_json::from_str(legacy).expect("parse legacy settings");
         assert_eq!(parsed.visual_style, crate::models::VisualStyle::FloatingPills);
+        assert_eq!(
+            parsed.desktop_mascot_position,
+            crate::models::DesktopMascotPosition::Top
+        );
     }
 }
