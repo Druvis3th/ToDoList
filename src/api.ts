@@ -1,0 +1,71 @@
+import { invoke } from "@tauri-apps/api/core";
+import { listen, type UnlistenFn } from "@tauri-apps/api/event";
+import type {
+  AppSnapshot,
+  Mascot,
+  MascotLines,
+  RepeatRule,
+  Settings,
+  WidgetBounds,
+} from "./types";
+
+export const api = {
+  getSnapshot: () => invoke<AppSnapshot>("get_snapshot"),
+
+  createTask: (params: {
+    title: string;
+    reminderTime: string | null;
+    reminderDate: string | null;
+    repeat: RepeatRule;
+    pinned: boolean;
+  }) =>
+    invoke<AppSnapshot>("create_task", {
+      title: params.title,
+      reminderTime: params.reminderTime,
+      reminderDate: params.reminderDate,
+      repeat: params.repeat,
+      pinned: params.pinned,
+    }),
+
+  updateTask: (params: {
+    id: string;
+    title: string;
+    reminderTime: string | null;
+    reminderDate: string | null;
+    repeat: RepeatRule;
+    pinned: boolean;
+  }) =>
+    invoke<AppSnapshot>("update_task", {
+      id: params.id,
+      title: params.title,
+      reminderTime: params.reminderTime,
+      reminderDate: params.reminderDate,
+      repeat: params.repeat,
+      pinned: params.pinned,
+    }),
+
+  deleteTask: (id: string) => invoke<AppSnapshot>("delete_task", { id }),
+  toggleTaskComplete: (id: string) => invoke<AppSnapshot>("toggle_task_complete", { id }),
+  toggleTaskPin: (id: string) => invoke<AppSnapshot>("toggle_task_pin", { id }),
+
+  completeReminder: (taskId: string) => invoke<AppSnapshot>("complete_reminder", { taskId }),
+  snoozeReminder: (taskId: string, minutes: number) =>
+    invoke<AppSnapshot>("snooze_reminder", { taskId, minutes }),
+  dismissTestOrEmptyPopup: () => invoke<void>("dismiss_test_or_empty_popup"),
+  triggerTestReminder: () => invoke<void>("trigger_test_reminder"),
+
+  updateSettings: (settings: Settings) => invoke<AppSnapshot>("update_settings", { settings }),
+  saveWidgetBounds: (bounds: WidgetBounds) => invoke<void>("save_widget_bounds", { bounds }),
+
+  addCustomMascot: (name: string, imagePath: string, lines: MascotLines) =>
+    invoke<AppSnapshot>("add_custom_mascot", { name, imagePath, lines }),
+  updateMascot: (mascot: Mascot) => invoke<AppSnapshot>("update_mascot", { mascot }),
+  deleteMascot: (id: string) => invoke<AppSnapshot>("delete_mascot", { id }),
+  importHolidayCalendar: (filePath: string) =>
+    invoke<AppSnapshot>("import_holiday_calendar", { filePath }),
+  openSettingsWindow: () => invoke<void>("open_settings_window"),
+};
+
+export function subscribeSnapshot(cb: (snapshot: AppSnapshot) => void): Promise<UnlistenFn> {
+  return listen<AppSnapshot>("state-changed", (event) => cb(event.payload));
+}
