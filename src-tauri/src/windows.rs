@@ -64,10 +64,20 @@ pub fn setup_desktop_widget(app: &AppHandle) {
         }
     });
 
+    // Apply Win32 toolwindow & desktop owner BEFORE showing to avoid taskbar/Alt+Tab flash
+    if let Some(hwnd) = window_hwnd(&win) {
+        win32::apply_desktop_widget_win32(hwnd, layer_mode);
+    }
     let _ = win.show();
     if let Some(hwnd) = window_hwnd(&win) {
         win32::apply_desktop_widget_win32(hwnd, layer_mode);
     }
+}
+
+pub fn settings_window_hwnd(app: &AppHandle) -> isize {
+    app.get_webview_window(SETTINGS_WINDOW_LABEL)
+        .and_then(|w| window_hwnd(&w))
+        .unwrap_or(0)
 }
 
 pub fn reapply_desktop_layer_mode(app: &AppHandle) {
@@ -117,8 +127,14 @@ pub fn open_or_update_reminder_popup(app: &AppHandle, newly_triggered: bool) {
     };
 
     let scale = app
-        .get_webview_window(DESKTOP_WINDOW_LABEL)
-        .and_then(|w| w.scale_factor().ok())
+        .primary_monitor()
+        .ok()
+        .flatten()
+        .map(|m| m.scale_factor())
+        .or_else(|| {
+            app.get_webview_window(POPUP_WINDOW_LABEL)
+                .and_then(|w| w.scale_factor().ok())
+        })
         .unwrap_or(1.0);
     let phys_w = (logical_w * scale).round() as i32;
     let phys_h = (logical_h * scale).round() as i32;

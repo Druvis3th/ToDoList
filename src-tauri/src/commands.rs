@@ -131,6 +131,57 @@ pub fn remove_mascot_from_store(store: &mut MascotStore, id: &str) -> Result<Str
     Ok(removed.image_source)
 }
 
+pub fn resolve_onetime_default_date(
+    clean_time: Option<&str>,
+    clean_date: Option<String>,
+    now: chrono::DateTime<Local>,
+) -> Option<String> {
+    if clean_date.is_some() {
+        return clean_date;
+    }
+    let time_str = clean_time?;
+    let today = now.date_naive();
+    let target_date = match parse_hhmm(time_str) {
+        Some(t) if t <= now.time() => today.succ_opt().unwrap_or(today),
+        _ => today,
+    };
+    Some(target_date.format("%Y-%m-%d").to_string())
+}
+
+pub fn apply_task_edit(
+    task: &mut Task,
+    clean_title: String,
+    clean_time: Option<String>,
+    clean_date: Option<String>,
+    repeat: RepeatRule,
+    pinned: bool,
+    now_ts: i64,
+) -> bool {
+    let schedule_changed =
+        task.reminder_time != clean_time || task.reminder_date != clean_date || task.repeat != repeat;
+    task.title = clean_title;
+    task.pinned = pinned;
+    task.reminder_time = clean_time;
+    task.reminder_date = clean_date;
+    task.repeat = repeat;
+    if schedule_changed {
+        task.snoozed_until = None;
+        task.snooze_count = 0;
+        task.schedule_updated_at = Some(now_ts);
+    }
+    schedule_changed
+}
+
+pub fn merge_settings_preserving_bounds(
+    mut incoming: Settings,
+    existing_bounds: Option<WidgetBounds>,
+) -> Settings {
+    if existing_bounds.is_some() {
+        incoming.widget_bounds = existing_bounds;
+    }
+    incoming
+}
+
 #[tauri::command]
 pub fn get_snapshot(state: State<'_, AppState>) -> AppSnapshot {
     state.snapshot()
@@ -151,9 +202,9 @@ pub fn create_task(
     let mut clean_date = validate_optional_date(reminder_date)?;
     let now = Local::now();
 
-    if repeat == RepeatRule::None && clean_time.is_some() && clean_date.is_none() {
-        clean_date = Some(now.date_naive().format("%Y-%m-%d").to_string());
-    } else if repeat != RepeatRule::None {
+    if repeat == RepeatRule::None {
+        clean_date = resolve_onetime_default_date(clean_time.as_deref(), clean_date, now);
+    } else {
         clean_date = None;
     }
 
@@ -169,6 +220,7 @@ pub fn create_task(
         snoozed_until: None,
         snooze_count: 0,
         created_at: now.timestamp(),
+        schedule_updated_at: None,
     };
 
     {
@@ -201,13 +253,13 @@ pub fn update_task(
     let mut clean_date = validate_optional_date(reminder_date)?;
     let now = Local::now();
 
-    if repeat == RepeatRule::None && clean_time.is_some() && clean_date.is_none() {
-        clean_date = Some(now.date_naive().format("%Y-%m-%d").to_string());
-    } else if repeat != RepeatRule::None {
+    if repeat == RepeatRule::None {
+        clean_date = resolve_onetime_default_date(clean_time.as_deref(), clean_date, now);
+    } else {
         clean_date = None;
     }
 
-    {
+    let schedule_changed = {
         let mut core = state.core.lock().unwrap();
         let task = core
             .tasks
@@ -215,21 +267,29 @@ pub fn update_task(
             .iter_mut()
             .find(|t| t.id == id)
             .ok_or_else(|| "未找到该待办".to_string())?;
-        task.title = clean_title;
-        task.pinned = pinned;
-        task.reminder_time = clean_time;
-        task.reminder_date = clean_date;
-        task.repeat = repeat;
-        task.snoozed_until = None;
-        core.active_popup_queue.retain(|q| q != &id);
+        let changed = apply_task_edit(
+            task,
+            clean_title,
+            clean_time,
+            clean_date,
+            repeat,
+            pinned,
+            now.timestamp(),
+        );
+        if changed {
+            core.active_popup_queue.retain(|q| q != &id);
+        }
         state.storage.save_tasks(&core.tasks)?;
-    }
+        changed
+    };
 
-    let (_, newly_due) = state.run_scheduler_pass();
-    if newly_due {
-        windows::open_or_update_reminder_popup(&app, true);
-    } else {
-        windows::destroy_reminder_popup_if_empty(&app);
+    if schedule_changed {
+        let (_, newly_due) = state.run_scheduler_pass();
+        if newly_due {
+            windows::open_or_update_reminder_popup(&app, true);
+        } else {
+            windows::destroy_reminder_popup_if_empty(&app);
+        }
     }
     windows::emit_state_changed(&app);
     Ok(state.snapshot())
@@ -387,18 +447,23 @@ pub fn update_settings(
     settings.opacity = settings.opacity.clamp(0.35, 0.96);
     settings.default_snooze_minutes = settings.default_snooze_minutes.clamp(1, 120);
 
-    let (layer_changed, autostart_changed, new_autostart) = {
+    let (layer_changed, autostart_changed, new_autostart, popup_layout_changed) = {
         let mut core = state.core.lock().unwrap();
-        // Preserve persisted widget_bounds unless explicitly passed
-        if settings.widget_bounds.is_none() {
-            settings.widget_bounds = core.settings.widget_bounds;
-        }
+        let existing_bounds = core.settings.widget_bounds;
+        let settings = merge_settings_preserving_bounds(settings, existing_bounds);
         let layer_changed = core.settings.desktop_layer_mode != settings.desktop_layer_mode;
         let autostart_changed = core.settings.auto_start != settings.auto_start;
+        let popup_layout_changed = core.settings.popup_style != settings.popup_style
+            || core.settings.popup_position != settings.popup_position;
         let new_autostart = settings.auto_start;
         core.settings = settings;
         state.storage.save_settings(&core.settings)?;
-        (layer_changed, autostart_changed, new_autostart)
+        (
+            layer_changed,
+            autostart_changed,
+            new_autostart,
+            popup_layout_changed,
+        )
     };
 
     if layer_changed {
@@ -406,6 +471,9 @@ pub fn update_settings(
     }
     if autostart_changed {
         windows::sync_autostart(&app, new_autostart);
+    }
+    if popup_layout_changed {
+        windows::open_or_update_reminder_popup(&app, false);
     }
     windows::emit_state_changed(&app);
     Ok(state.snapshot())
@@ -545,12 +613,14 @@ pub fn open_settings_window(app: AppHandle) -> Result<(), String> {
 
 #[tauri::command]
 pub async fn pick_file(
+    app: AppHandle,
     title: String,
     filter_name: String,
     extensions: Vec<String>,
 ) -> Result<Option<String>, String> {
+    let hwnd_owner = windows::settings_window_hwnd(&app);
     tauri::async_runtime::spawn_blocking(move || {
-        crate::win32::pick_file_dialog(&title, &filter_name, &extensions)
+        crate::win32::pick_file_dialog(hwnd_owner, &title, &filter_name, &extensions)
     })
     .await
     .map_err(|e| format!("打开文件对话框失败: {e}"))
@@ -586,5 +656,92 @@ mod tests {
         let removed_path = remove_mascot_from_store(&mut store, "custom-1").unwrap();
         assert_eq!(removed_path, "C:\\tmp\\custom-1.png");
         assert!(!store.mascots.iter().any(|m| m.id == "custom-1"));
+    }
+
+    #[test]
+    fn test_resolve_onetime_default_date_uses_tomorrow_when_time_passed() {
+        use chrono::{NaiveTime, TimeZone};
+        let now = Local
+            .from_local_datetime(&chrono::NaiveDateTime::new(
+                NaiveDate::from_ymd_opt(2026, 12, 29).unwrap(),
+                NaiveTime::from_hms_opt(19, 0, 0).unwrap(),
+            ))
+            .single()
+            .unwrap();
+        assert_eq!(
+            resolve_onetime_default_date(Some("09:00"), None, now),
+            Some("2026-12-30".to_string())
+        );
+        assert_eq!(
+            resolve_onetime_default_date(Some("20:00"), None, now),
+            Some("2026-12-29".to_string())
+        );
+        assert_eq!(
+            resolve_onetime_default_date(Some("09:00"), Some("2026-12-29".into()), now),
+            Some("2026-12-29".to_string())
+        );
+    }
+
+    #[test]
+    fn test_apply_task_edit_preserves_snooze_when_only_title_changes() {
+        let mut task = Task {
+            id: "t1".into(),
+            title: "打下班卡".into(),
+            pinned: false,
+            reminder_time: Some("18:00".into()),
+            reminder_date: None,
+            repeat: RepeatRule::CnWorkday,
+            completed: false,
+            completed_date: None,
+            snoozed_until: Some(1798550000),
+            snooze_count: 1,
+            created_at: 1798500000,
+            schedule_updated_at: None,
+        };
+        let schedule_changed = apply_task_edit(
+            &mut task,
+            "打下班卡！".into(),
+            Some("18:00".into()),
+            None,
+            RepeatRule::CnWorkday,
+            true,
+            1798545000,
+        );
+        assert!(!schedule_changed);
+        assert_eq!(task.snoozed_until, Some(1798550000));
+        assert_eq!(task.snooze_count, 1);
+
+        let schedule_changed_2 = apply_task_edit(
+            &mut task,
+            "打下班卡！".into(),
+            Some("17:30".into()),
+            None,
+            RepeatRule::CnWorkday,
+            true,
+            1798546000,
+        );
+        assert!(schedule_changed_2);
+        assert!(task.snoozed_until.is_none());
+        assert_eq!(task.schedule_updated_at, Some(1798546000));
+    }
+
+    #[test]
+    fn test_merge_settings_always_preserves_existing_widget_bounds() {
+        let existing = WidgetBounds {
+            x: 1200,
+            y: 40,
+            width: 320,
+            height: 460,
+        };
+        let stale = WidgetBounds {
+            x: 100,
+            y: 100,
+            width: 320,
+            height: 460,
+        };
+        let mut incoming = Settings::default();
+        incoming.widget_bounds = Some(stale);
+        let merged = merge_settings_preserving_bounds(incoming, Some(existing));
+        assert_eq!(merged.widget_bounds, Some(existing));
     }
 }

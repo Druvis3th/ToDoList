@@ -81,7 +81,9 @@ export function partitionTasks(
 
   for (const task of tasks) {
     if (task.completed) {
-      todayCompleted.push(task);
+      if (!task.completed_date || task.completed_date === todayIso) {
+        todayCompleted.push(task);
+      }
       continue;
     }
 

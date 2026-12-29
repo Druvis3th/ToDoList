@@ -126,9 +126,10 @@ mod imp {
         let defview_name = wide_null("SHELLDLL_DefView");
         let defview = FindWindowExW(hwnd, null_mut(), defview_name.as_ptr(), null());
         if !defview.is_null() {
+            // Return the top-level WorkerW hosting SHELLDLL_DefView (not the child itself)
             let out = lparam as *mut HWND;
-            *out = defview;
-            return 0; // stop enumeration
+            *out = hwnd;
+            return 0;
         }
         1
     }
@@ -140,7 +141,7 @@ mod imp {
             let defview_name = wide_null("SHELLDLL_DefView");
             let defview = FindWindowExW(progman, null_mut(), defview_name.as_ptr(), null());
             if !defview.is_null() {
-                return defview;
+                return progman;
             }
         }
         let mut found: HWND = null_mut();
@@ -421,6 +422,7 @@ mod imp {
     }
 
     pub fn pick_file_dialog(
+        hwnd_owner: isize,
         title: &str,
         filter_name: &str,
         extensions: &[String],
@@ -448,6 +450,7 @@ mod imp {
         unsafe {
             let mut ofn: OPENFILENAMEW = zeroed();
             ofn.lStructSize = size_of::<OPENFILENAMEW>() as u32;
+            ofn.hwndOwner = hwnd_owner as HWND;
             ofn.lpstrFilter = filter.as_ptr();
             ofn.lpstrFile = file_buf.as_mut_ptr();
             ofn.nMaxFile = file_buf.len() as u32;
@@ -489,6 +492,7 @@ mod imp {
     pub fn start_session_unlock_listener<F: Fn() + Send + Sync + 'static>(_cb: F) {}
     pub fn play_subtle_chime() {}
     pub fn pick_file_dialog(
+        _hwnd_owner: isize,
         _title: &str,
         _filter_name: &str,
         _extensions: &[String],

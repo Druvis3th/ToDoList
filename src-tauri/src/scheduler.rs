@@ -18,6 +18,11 @@ fn task_created_local(task: &Task) -> Option<DateTime<Local>> {
     Local.timestamp_opt(task.created_at, 0).single()
 }
 
+fn task_schedule_anchor_local(task: &Task) -> Option<DateTime<Local>> {
+    let ts = task.schedule_updated_at.unwrap_or(task.created_at);
+    Local.timestamp_opt(ts, 0).single()
+}
+
 fn onetime_target_date(task: &Task) -> Option<NaiveDate> {
     if let Some(ref d) = task.reminder_date {
         if let Ok(parsed) = NaiveDate::parse_from_str(d, "%Y-%m-%d") {
@@ -111,10 +116,10 @@ pub fn evaluate_due_reminders(
                 if !matches_repeat_on_date(&task.repeat, today, cal) {
                     false
                 } else {
-                    let created_after_today_slot = task_created_local(task)
+                    let anchor_after_today_slot = task_schedule_anchor_local(task)
                         .map(|cdt| cdt.date_naive() == today && cdt.time() > scheduled_time)
                         .unwrap_or(false);
-                    if created_after_today_slot {
+                    if anchor_after_today_slot {
                         false
                     } else {
                         NaiveDateTime::new(today, scheduled_time) <= now_naive
@@ -176,6 +181,10 @@ pub fn snooze_task_in_store(
 
     if task.completed {
         active_queue.retain(|id| id != task_id);
+        return Ok(false);
+    }
+
+    if !active_queue.iter().any(|id| id == task_id) {
         return Ok(false);
     }
 
@@ -241,6 +250,7 @@ mod tests {
             snoozed_until: None,
             snooze_count: 0,
             created_at: created.timestamp(),
+            schedule_updated_at: None,
         }
     }
 
@@ -428,5 +438,64 @@ mod tests {
         let r_after =
             evaluate_due_reminders(&mut store, &mut queue, local_dt(2026, 12, 29, 18, 6), &cal);
         assert!(r_after.newly_due.is_empty());
+    }
+
+    #[test]
+    fn test_double_snooze_when_not_in_active_queue_is_idempotent() {
+        let created = local_dt(2026, 12, 29, 9, 0);
+        let t = make_task(
+            "r1",
+            "打下班卡",
+            Some("18:00"),
+            None,
+            RepeatRule::CnWorkday,
+            created,
+        );
+        let mut store = TaskStore {
+            version: 1,
+            last_reset_date: Some("2026-12-29".into()),
+            tasks: vec![t],
+        };
+        let mut queue = vec!["r1".into()];
+
+        let first =
+            snooze_task_in_store(&mut store, &mut queue, "r1", local_dt(2026, 12, 29, 18, 0), 5)
+                .unwrap();
+        let second =
+            snooze_task_in_store(&mut store, &mut queue, "r1", local_dt(2026, 12, 29, 18, 0), 5)
+                .unwrap();
+        assert!(first);
+        assert!(!second);
+        assert_eq!(store.tasks[0].snooze_count, 1);
+    }
+
+    #[test]
+    fn test_recurring_task_edited_to_earlier_time_today_does_not_fire_immediately() {
+        let cal = default_cn_holidays();
+        let created = local_dt(2026, 12, 29, 9, 0);
+        let mut t = make_task(
+            "r1",
+            "打下班卡",
+            Some("18:00"),
+            None,
+            RepeatRule::CnWorkday,
+            created,
+        );
+        // Simulate schedule updated at 19:00 on 2026-12-29
+        t.schedule_updated_at = Some(local_dt(2026, 12, 29, 19, 0).timestamp());
+        let mut store = TaskStore {
+            version: 1,
+            last_reset_date: Some("2026-12-29".into()),
+            tasks: vec![t],
+        };
+        let mut queue = vec![];
+
+        let res_today =
+            evaluate_due_reminders(&mut store, &mut queue, local_dt(2026, 12, 29, 19, 1), &cal);
+        assert!(res_today.newly_due.is_empty());
+
+        let res_next_day =
+            evaluate_due_reminders(&mut store, &mut queue, local_dt(2026, 12, 30, 18, 0), &cal);
+        assert_eq!(res_next_day.newly_due, vec!["r1".to_string()]);
     }
 }

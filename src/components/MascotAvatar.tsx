@@ -43,6 +43,7 @@ export function MascotAvatar({ mascot, size, className = "", alt }: MascotAvatar
       height={size}
       alt={alt ?? mascot?.name ?? "角色立绘"}
       className={className}
+      style={{ objectFit: "contain" }}
       draggable={false}
       onError={() => {
         if (src !== dafeiyuImg) {

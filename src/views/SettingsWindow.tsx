@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { api, subscribeSnapshot } from "../api";
 import { MascotAvatar } from "../components/MascotAvatar";
 import type {
@@ -18,6 +18,8 @@ export function SettingsWindow() {
   const [snapshot, setSnapshot] = useState<AppSnapshot | null>(null);
   const [tab, setTab] = useState<SettingsTab>("reminder");
   const [banner, setBanner] = useState<{ text: string; isError?: boolean } | null>(null);
+  const [localOpacity, setLocalOpacity] = useState<number>(0.78);
+  const opacityTimerRef = useRef<number | null>(null);
 
   // Mascot editing state
   const [selectedMascotId, setSelectedMascotId] = useState<string>("dafeiyu");
@@ -54,7 +56,14 @@ export function SettingsWindow() {
   useEffect(() => {
     if (!snapshot) return;
     document.documentElement.dataset.theme = snapshot.settings.theme;
-  }, [snapshot?.settings.theme]);
+    setLocalOpacity(snapshot.settings.opacity);
+  }, [snapshot?.settings.theme, snapshot?.settings.opacity]);
+
+  useEffect(() => {
+    return () => {
+      if (opacityTimerRef.current) window.clearTimeout(opacityTimerRef.current);
+    };
+  }, []);
 
   const editingMascot: Mascot | undefined = useMemo(() => {
     if (!snapshot) return undefined;
@@ -490,7 +499,7 @@ export function SettingsWindow() {
               <div className="setting-row">
                 <div className="setting-label">
                   <strong>卡片不透明度</strong>
-                  <span>当前 {Math.round(snapshot.settings.opacity * 100)}%</span>
+                  <span>当前 {Math.round(localOpacity * 100)}%</span>
                 </div>
                 <div className="range-row">
                   <input
@@ -498,8 +507,23 @@ export function SettingsWindow() {
                     min={0.35}
                     max={0.95}
                     step={0.02}
-                    value={snapshot.settings.opacity}
-                    onChange={(e) => patchSettings({ opacity: Number(e.target.value) })}
+                    value={localOpacity}
+                    onChange={(e) => {
+                      const val = Number(e.target.value);
+                      setLocalOpacity(val);
+                      if (opacityTimerRef.current) window.clearTimeout(opacityTimerRef.current);
+                      opacityTimerRef.current = window.setTimeout(() => {
+                        opacityTimerRef.current = null;
+                        patchSettings({ opacity: val });
+                      }, 100);
+                    }}
+                    onPointerUp={() => {
+                      if (opacityTimerRef.current) {
+                        window.clearTimeout(opacityTimerRef.current);
+                        opacityTimerRef.current = null;
+                        patchSettings({ opacity: localOpacity });
+                      }
+                    }}
                   />
                 </div>
               </div>

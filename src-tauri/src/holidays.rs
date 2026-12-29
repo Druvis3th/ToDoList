@@ -109,4 +109,35 @@ mod tests {
             &cal
         ));
     }
+
+    #[test]
+    fn test_bundled_2027_holidays_and_makeup_workdays() {
+        let cal = default_cn_holidays();
+        // 2027 Spring Festival & Labor Day weekday holidays
+        assert!(!is_cn_workday(
+            NaiveDate::from_ymd_opt(2027, 2, 12).unwrap(),
+            &cal
+        ));
+        assert!(!is_cn_workday(
+            NaiveDate::from_ymd_opt(2027, 5, 4).unwrap(),
+            &cal
+        ));
+        assert!(!is_cn_workday(
+            NaiveDate::from_ymd_opt(2027, 5, 5).unwrap(),
+            &cal
+        ));
+        // 2027 official weekend make-up workdays
+        for (y, m, d) in [
+            (2027, 1, 31),
+            (2027, 2, 14),
+            (2027, 5, 8),
+            (2027, 9, 26),
+            (2027, 10, 9),
+        ] {
+            assert!(
+                is_cn_workday(NaiveDate::from_ymd_opt(y, m, d).unwrap(), &cal),
+                "expected {y}-{m:02}-{d:02} to be a 2027 make-up workday"
+            );
+        }
+    }
 }

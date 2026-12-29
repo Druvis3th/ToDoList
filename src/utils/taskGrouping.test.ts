@@ -67,9 +67,10 @@ describe("partitionTasks", () => {
     expect(isTaskOverdue(tasks[1], "2026-12-29")).toBe(false);
   });
 
-  it("moves completed tasks to todayCompleted", () => {
+  it("moves only today completed tasks to todayCompleted and excludes older completed one-time tasks", () => {
     const tasks: Task[] = [
-      makeTask({ id: "c1", title: "已完成", completed: true, completed_date: "2026-12-29" }),
+      makeTask({ id: "c1", title: "今日完成", completed: true, completed_date: "2026-12-29" }),
+      makeTask({ id: "c_old", title: "上周完成", completed: true, completed_date: "2026-12-20" }),
     ];
     const grouped = partitionTasks(tasks, "2026-12-29", sampleHolidays);
     expect(grouped.todayActive).toEqual([]);

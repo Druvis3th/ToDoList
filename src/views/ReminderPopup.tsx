@@ -3,6 +3,7 @@ import { api, subscribeSnapshot } from "../api";
 import { IconBell, IconCheck } from "../components/Icons";
 import { MascotAvatar } from "../components/MascotAvatar";
 import type { ActiveReminderItem, AppSnapshot, Mascot } from "../types";
+import { shouldFadeAndDismissAfterPraise } from "../utils/popupLifecycle";
 import "../styles/popup.css";
 
 function pickLine(lines: string[], seed: string, fallback: string): string {
@@ -23,20 +24,56 @@ export function ReminderPopup() {
 
   const praiseItemRef = useRef<ActiveReminderItem | null>(null);
   const pulseTimerRef = useRef<number | null>(null);
+  const praiseTimerRef = useRef<number | null>(null);
+  const fadeTimerRef = useRef<number | null>(null);
+  const latestQueueLenRef = useRef<number>(0);
+  const busyRef = useRef<boolean>(false);
+
+  const clearTransitionTimers = () => {
+    if (praiseTimerRef.current) {
+      window.clearTimeout(praiseTimerRef.current);
+      praiseTimerRef.current = null;
+    }
+    if (fadeTimerRef.current) {
+      window.clearTimeout(fadeTimerRef.current);
+      fadeTimerRef.current = null;
+    }
+  };
 
   useEffect(() => {
     let active = true;
     api.getSnapshot().then((snap) => {
-      if (active) setSnapshot(snap);
+      if (active) {
+        latestQueueLenRef.current = snap.popup.items.length;
+        setSnapshot(snap);
+      }
     });
     const unlisten = subscribeSnapshot((snap) => {
-      if (active) setSnapshot(snap);
+      if (active) {
+        latestQueueLenRef.current = snap.popup.items.length;
+        setSnapshot(snap);
+      }
     });
     return () => {
       active = false;
       unlisten.then((u) => u());
+      clearTransitionTimers();
     };
   }, []);
+
+  // Recover immediately if a new reminder arrives while fading out
+  useEffect(() => {
+    const len = snapshot?.popup.items.length ?? 0;
+    latestQueueLenRef.current = len;
+    if (fading && len > 0) {
+      clearTransitionTimers();
+      praiseItemRef.current = null;
+      busyRef.current = false;
+      setFading(false);
+      setPraiseText(null);
+      setBusy(false);
+    }
+  }, [snapshot?.popup.items.length, fading]);
 
   useEffect(() => {
     if (!snapshot) return;
@@ -96,13 +133,15 @@ export function ReminderPopup() {
         );
 
   const handleComplete = async () => {
-    if (busy) return;
+    if (busyRef.current) return;
+    busyRef.current = true;
     setBusy(true);
     const completedItem = currentItem;
     praiseItemRef.current = completedItem;
 
     try {
       const next = await api.completeReminder(completedItem.task_id);
+      latestQueueLenRef.current = next.popup.items.length;
       setSnapshot(next);
 
       if (isMascotMode) {
@@ -112,41 +151,57 @@ export function ReminderPopup() {
           "太棒啦！任务完成～"
         );
         setPraiseText(line);
-        const remaining = next.popup.items.length;
-        window.setTimeout(() => {
-          if (remaining === 0) {
+        clearTransitionTimers();
+        praiseTimerRef.current = window.setTimeout(() => {
+          praiseTimerRef.current = null;
+          if (shouldFadeAndDismissAfterPraise(latestQueueLenRef.current)) {
             setFading(true);
-            window.setTimeout(() => {
-              api.dismissTestOrEmptyPopup().catch(() => {});
+            fadeTimerRef.current = window.setTimeout(() => {
+              fadeTimerRef.current = null;
+              if (shouldFadeAndDismissAfterPraise(latestQueueLenRef.current)) {
+                api.dismissTestOrEmptyPopup().catch(() => {});
+              } else {
+                praiseItemRef.current = null;
+                busyRef.current = false;
+                setFading(false);
+                setPraiseText(null);
+                setBusy(false);
+              }
             }, 240);
           } else {
             praiseItemRef.current = null;
+            busyRef.current = false;
             setPraiseText(null);
             setBusy(false);
           }
         }, 1200);
       } else {
         praiseItemRef.current = null;
-        if (next.popup.items.length === 0) {
+        if (shouldFadeAndDismissAfterPraise(latestQueueLenRef.current)) {
           await api.dismissTestOrEmptyPopup();
         } else {
+          busyRef.current = false;
           setBusy(false);
         }
       }
     } catch {
       praiseItemRef.current = null;
+      busyRef.current = false;
       setPraiseText(null);
       setBusy(false);
     }
   };
 
   const handleSnooze = async (minutes: number) => {
-    if (busy) return;
+    if (busyRef.current) return;
+    busyRef.current = true;
     setBusy(true);
     try {
       const next = await api.snoozeReminder(currentItem.task_id, minutes);
+      latestQueueLenRef.current = next.popup.items.length;
       setSnapshot(next);
     } finally {
+      busyRef.current = false;
       setBusy(false);
     }
   };

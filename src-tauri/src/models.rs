@@ -22,6 +22,8 @@ pub struct Task {
     pub snoozed_until: Option<i64>,     // Unix timestamp seconds
     pub snooze_count: u32,
     pub created_at: i64, // Unix timestamp seconds
+    #[serde(default)]
+    pub schedule_updated_at: Option<i64>, // Unix timestamp seconds when reminder schedule was edited
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]

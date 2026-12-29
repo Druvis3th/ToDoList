@@ -76,6 +76,7 @@ export function DesktopWidget() {
   const inputRef = useRef<HTMLInputElement>(null);
   const boundsTimerRef = useRef<number | null>(null);
   const bubbleTimerRef = useRef<number | null>(null);
+  const busyIdsRef = useRef<Set<string>>(new Set());
 
   useEffect(() => {
     let active = true;
@@ -224,12 +225,14 @@ export function DesktopWidget() {
   };
 
   const handleToggleComplete = async (id: string) => {
-    if (busyIds[id]) return;
+    if (busyIdsRef.current.has(id)) return;
+    busyIdsRef.current.add(id);
     setBusyIds((prev) => ({ ...prev, [id]: true }));
     try {
       const next = await api.toggleTaskComplete(id);
       setSnapshot(next);
     } finally {
+      busyIdsRef.current.delete(id);
       setBusyIds((prev) => ({ ...prev, [id]: false }));
     }
   };

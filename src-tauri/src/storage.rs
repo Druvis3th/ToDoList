@@ -231,6 +231,7 @@ mod tests {
                 snoozed_until: None,
                 snooze_count: 0,
                 created_at: 1798540800,
+                schedule_updated_at: None,
             }],
         };
         storage.save_tasks(&store).expect("save tasks");
