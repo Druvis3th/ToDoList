@@ -188,7 +188,7 @@ pub fn get_snapshot(state: State<'_, AppState>) -> AppSnapshot {
 }
 
 #[tauri::command]
-pub fn create_task(
+pub async fn create_task(
     app: AppHandle,
     state: State<'_, AppState>,
     title: String,
@@ -238,7 +238,7 @@ pub fn create_task(
 }
 
 #[tauri::command]
-pub fn update_task(
+pub async fn update_task(
     app: AppHandle,
     state: State<'_, AppState>,
     id: String,
@@ -296,7 +296,7 @@ pub fn update_task(
 }
 
 #[tauri::command]
-pub fn delete_task(
+pub async fn delete_task(
     app: AppHandle,
     state: State<'_, AppState>,
     id: String,
@@ -313,7 +313,7 @@ pub fn delete_task(
 }
 
 #[tauri::command]
-pub fn toggle_task_complete(
+pub async fn toggle_task_complete(
     app: AppHandle,
     state: State<'_, AppState>,
     id: String,
@@ -397,7 +397,7 @@ pub fn complete_reminder(
 }
 
 #[tauri::command]
-pub fn snooze_reminder(
+pub async fn snooze_reminder(
     app: AppHandle,
     state: State<'_, AppState>,
     task_id: String,
@@ -427,19 +427,19 @@ pub fn snooze_reminder(
 }
 
 #[tauri::command]
-pub fn dismiss_test_or_empty_popup(app: AppHandle) -> Result<(), String> {
+pub async fn dismiss_test_or_empty_popup(app: AppHandle) -> Result<(), String> {
     windows::destroy_reminder_popup_if_empty(&app);
     Ok(())
 }
 
 #[tauri::command]
-pub fn trigger_test_reminder(app: AppHandle) -> Result<(), String> {
+pub async fn trigger_test_reminder(app: AppHandle) -> Result<(), String> {
     windows::trigger_test_reminder_internal(&app);
     Ok(())
 }
 
 #[tauri::command]
-pub fn update_settings(
+pub async fn update_settings(
     app: AppHandle,
     state: State<'_, AppState>,
     mut settings: Settings,
@@ -607,7 +607,7 @@ pub fn import_holiday_calendar(
 }
 
 #[tauri::command]
-pub fn open_settings_window(app: AppHandle) -> Result<(), String> {
+pub async fn open_settings_window(app: AppHandle) -> Result<(), String> {
     windows::open_settings_window(&app)
 }
 

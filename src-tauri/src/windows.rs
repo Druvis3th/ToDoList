@@ -292,7 +292,12 @@ pub fn setup_tray(app: &AppHandle) -> tauri::Result<()> {
                 show_desktop_widget(app);
                 let _ = app.emit_to(DESKTOP_WINDOW_LABEL, "focus-quick-add", ());
             }
-            "test_popup" => trigger_test_reminder_internal(app),
+            "test_popup" => {
+                let h = app.clone();
+                tauri::async_runtime::spawn(async move {
+                    trigger_test_reminder_internal(&h);
+                });
+            }
             "toggle_lock" => {
                 let state = app.state::<AppState>();
                 {
@@ -303,7 +308,10 @@ pub fn setup_tray(app: &AppHandle) -> tauri::Result<()> {
                 emit_state_changed(app);
             }
             "open_settings" => {
-                let _ = open_settings_window(app);
+                let h = app.clone();
+                tauri::async_runtime::spawn(async move {
+                    let _ = open_settings_window(&h);
+                });
             }
             "toggle_autostart" => {
                 let enabled = {

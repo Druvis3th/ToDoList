@@ -34,16 +34,17 @@ pub fn run() {
             windows::setup_desktop_widget(&handle);
             windows::setup_tray(&handle)?;
 
-            // Run initial daily reset & overdue catch-up on startup
-            {
-                let st = handle.state::<AppState>();
+            // Run initial daily reset & overdue catch-up asynchronously (off main thread to avoid WebView2 deadlock)
+            let boot_handle = handle.clone();
+            tauri::async_runtime::spawn(async move {
+                let st = boot_handle.state::<AppState>();
                 let (changed, newly_due) = st.run_scheduler_pass();
                 if newly_due {
-                    windows::open_or_update_reminder_popup(&handle, true);
+                    windows::open_or_update_reminder_popup(&boot_handle, true);
                 } else if changed {
-                    windows::emit_state_changed(&handle);
+                    windows::emit_state_changed(&boot_handle);
                 }
-            }
+            });
 
             // Spawn lightweight 1-second reminder ticker
             let tick_handle = handle.clone();
@@ -62,20 +63,19 @@ pub fn run() {
                 }
             });
 
-            // Listen for Windows lock-screen unlock & sleep wake events
+            // Listen for Windows lock-screen unlock & sleep wake events (spawn async to avoid WebView2 main-thread deadlock)
             let unlock_handle = handle.clone();
             win32::start_session_unlock_listener(move || {
                 let h = unlock_handle.clone();
-                let h_inner = h.clone();
-                let _ = h.run_on_main_thread(move || {
-                    let st = h_inner.state::<AppState>();
+                tauri::async_runtime::spawn(async move {
+                    let st = h.state::<AppState>();
                     let (changed, newly_due) = st.run_scheduler_pass();
                     if newly_due {
-                        windows::open_or_update_reminder_popup(&h_inner, true);
+                        windows::open_or_update_reminder_popup(&h, true);
                     } else {
-                        windows::reassert_reminder_popup_if_open(&h_inner);
+                        windows::reassert_reminder_popup_if_open(&h);
                         if changed {
-                            windows::emit_state_changed(&h_inner);
+                            windows::emit_state_changed(&h);
                         }
                     }
                 });
