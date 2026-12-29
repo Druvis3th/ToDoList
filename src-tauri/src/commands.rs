@@ -1,0 +1,577 @@
+use std::fs;
+use std::path::Path;
+use std::sync::Mutex;
+
+use chrono::{Local, NaiveDate};
+use tauri::{AppHandle, State};
+use uuid::Uuid;
+
+use crate::models::{
+    ActiveReminderItem, AppSnapshot, HolidayCalendar, Mascot, MascotLines, MascotStore,
+    PopupPayload, RepeatRule, Settings, Task, TaskStore, WidgetBounds,
+};
+use crate::scheduler::{
+    build_active_reminder_items, complete_task_in_store, evaluate_due_reminders, parse_hhmm,
+    reset_for_new_day, snooze_task_in_store,
+};
+use crate::storage::Storage;
+use crate::windows;
+
+pub struct CoreState {
+    pub tasks: TaskStore,
+    pub settings: Settings,
+    pub mascots: MascotStore,
+    pub holidays: HolidayCalendar,
+    pub active_popup_queue: Vec<String>,
+    pub test_reminder: Option<ActiveReminderItem>,
+}
+
+pub struct AppState {
+    pub storage: Storage,
+    pub core: Mutex<CoreState>,
+}
+
+impl AppState {
+    pub fn load(storage: Storage) -> Self {
+        let tasks = storage.load_tasks();
+        let settings = storage.load_settings();
+        let mascots = storage.load_mascots();
+        let holidays = storage.load_holidays();
+
+        Self {
+            storage,
+            core: Mutex::new(CoreState {
+                tasks,
+                settings,
+                mascots,
+                holidays,
+                active_popup_queue: Vec::new(),
+                test_reminder: None,
+            }),
+        }
+    }
+
+    pub fn snapshot(&self) -> AppSnapshot {
+        let core = self.core.lock().unwrap();
+        let today = Local::now().date_naive();
+        let mut items = build_active_reminder_items(&core.tasks, &core.active_popup_queue, today);
+        if let Some(ref test_item) = core.test_reminder {
+            items.push(test_item.clone());
+        }
+        AppSnapshot {
+            tasks: core.tasks.tasks.clone(),
+            settings: core.settings.clone(),
+            mascots: core.mascots.mascots.clone(),
+            holidays: core.holidays.clone(),
+            popup: PopupPayload { items },
+            today: today.format("%Y-%m-%d").to_string(),
+        }
+    }
+
+    pub fn run_scheduler_pass(&self) -> (bool, bool) {
+        let now = Local::now();
+        let today = now.date_naive();
+        let mut guard = self.core.lock().unwrap();
+        let core = &mut *guard;
+        let reset_changed = reset_for_new_day(&mut core.tasks, &mut core.active_popup_queue, today);
+        let holidays = core.holidays.clone();
+        let tick = evaluate_due_reminders(&mut core.tasks, &mut core.active_popup_queue, now, &holidays);
+
+        let store_dirty = reset_changed || tick.store_changed;
+        if store_dirty {
+            let _ = self.storage.save_tasks(&core.tasks);
+        }
+        let newly_due = !tick.newly_due.is_empty();
+        let state_changed = store_dirty || newly_due || !tick.removed_from_queue.is_empty();
+        (state_changed, newly_due)
+    }
+}
+
+pub fn sanitize_task_title(raw: &str) -> Result<String, String> {
+    let trimmed = raw.trim();
+    if trimmed.is_empty() {
+        return Err("待办标题不能为空".to_string());
+    }
+    Ok(trimmed.to_string())
+}
+
+fn validate_optional_time(time: Option<String>) -> Result<Option<String>, String> {
+    match time {
+        None => Ok(None),
+        Some(t) if t.trim().is_empty() => Ok(None),
+        Some(t) => {
+            let parsed = parse_hhmm(&t).ok_or_else(|| "提醒时间格式必须为 HH:mm".to_string())?;
+            Ok(Some(parsed.format("%H:%M").to_string()))
+        }
+    }
+}
+
+fn validate_optional_date(date: Option<String>) -> Result<Option<String>, String> {
+    match date {
+        None => Ok(None),
+        Some(d) if d.trim().is_empty() => Ok(None),
+        Some(d) => {
+            let parsed = NaiveDate::parse_from_str(d.trim(), "%Y-%m-%d")
+                .map_err(|_| "日期格式必须为 YYYY-MM-DD".to_string())?;
+            Ok(Some(parsed.format("%Y-%m-%d").to_string()))
+        }
+    }
+}
+
+pub fn remove_mascot_from_store(store: &mut MascotStore, id: &str) -> Result<String, String> {
+    let idx = store
+        .mascots
+        .iter()
+        .position(|m| m.id == id)
+        .ok_or_else(|| "未找到该角色".to_string())?;
+    if store.mascots[idx].builtin {
+        return Err("内置角色不可删除".to_string());
+    }
+    let removed = store.mascots.remove(idx);
+    Ok(removed.image_source)
+}
+
+#[tauri::command]
+pub fn get_snapshot(state: State<'_, AppState>) -> AppSnapshot {
+    state.snapshot()
+}
+
+#[tauri::command]
+pub fn create_task(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    title: String,
+    reminder_time: Option<String>,
+    reminder_date: Option<String>,
+    repeat: RepeatRule,
+    pinned: bool,
+) -> Result<AppSnapshot, String> {
+    let clean_title = sanitize_task_title(&title)?;
+    let clean_time = validate_optional_time(reminder_time)?;
+    let mut clean_date = validate_optional_date(reminder_date)?;
+    let now = Local::now();
+
+    if repeat == RepeatRule::None && clean_time.is_some() && clean_date.is_none() {
+        clean_date = Some(now.date_naive().format("%Y-%m-%d").to_string());
+    } else if repeat != RepeatRule::None {
+        clean_date = None;
+    }
+
+    let task = Task {
+        id: Uuid::new_v4().to_string(),
+        title: clean_title,
+        pinned,
+        reminder_time: clean_time,
+        reminder_date: clean_date,
+        repeat,
+        completed: false,
+        completed_date: None,
+        snoozed_until: None,
+        snooze_count: 0,
+        created_at: now.timestamp(),
+    };
+
+    {
+        let mut core = state.core.lock().unwrap();
+        core.tasks.tasks.push(task);
+        state.storage.save_tasks(&core.tasks)?;
+    }
+
+    let (_, newly_due) = state.run_scheduler_pass();
+    if newly_due {
+        windows::open_or_update_reminder_popup(&app, true);
+    }
+    windows::emit_state_changed(&app);
+    Ok(state.snapshot())
+}
+
+#[tauri::command]
+pub fn update_task(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    id: String,
+    title: String,
+    reminder_time: Option<String>,
+    reminder_date: Option<String>,
+    repeat: RepeatRule,
+    pinned: bool,
+) -> Result<AppSnapshot, String> {
+    let clean_title = sanitize_task_title(&title)?;
+    let clean_time = validate_optional_time(reminder_time)?;
+    let mut clean_date = validate_optional_date(reminder_date)?;
+    let now = Local::now();
+
+    if repeat == RepeatRule::None && clean_time.is_some() && clean_date.is_none() {
+        clean_date = Some(now.date_naive().format("%Y-%m-%d").to_string());
+    } else if repeat != RepeatRule::None {
+        clean_date = None;
+    }
+
+    {
+        let mut core = state.core.lock().unwrap();
+        let task = core
+            .tasks
+            .tasks
+            .iter_mut()
+            .find(|t| t.id == id)
+            .ok_or_else(|| "未找到该待办".to_string())?;
+        task.title = clean_title;
+        task.pinned = pinned;
+        task.reminder_time = clean_time;
+        task.reminder_date = clean_date;
+        task.repeat = repeat;
+        task.snoozed_until = None;
+        core.active_popup_queue.retain(|q| q != &id);
+        state.storage.save_tasks(&core.tasks)?;
+    }
+
+    let (_, newly_due) = state.run_scheduler_pass();
+    if newly_due {
+        windows::open_or_update_reminder_popup(&app, true);
+    } else {
+        windows::destroy_reminder_popup_if_empty(&app);
+    }
+    windows::emit_state_changed(&app);
+    Ok(state.snapshot())
+}
+
+#[tauri::command]
+pub fn delete_task(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    id: String,
+) -> Result<AppSnapshot, String> {
+    {
+        let mut core = state.core.lock().unwrap();
+        core.tasks.tasks.retain(|t| t.id != id);
+        core.active_popup_queue.retain(|q| q != &id);
+        state.storage.save_tasks(&core.tasks)?;
+    }
+    windows::destroy_reminder_popup_if_empty(&app);
+    windows::emit_state_changed(&app);
+    Ok(state.snapshot())
+}
+
+#[tauri::command]
+pub fn toggle_task_complete(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    id: String,
+) -> Result<AppSnapshot, String> {
+    let today = Local::now().date_naive();
+    {
+        let mut core = state.core.lock().unwrap();
+        let is_done = core
+            .tasks
+            .tasks
+            .iter()
+            .find(|t| t.id == id)
+            .map(|t| t.completed)
+            .ok_or_else(|| "未找到该待办".to_string())?;
+
+        if is_done {
+            if let Some(t) = core.tasks.tasks.iter_mut().find(|t| t.id == id) {
+                t.completed = false;
+                t.completed_date = None;
+            }
+        } else {
+            let mut queue = std::mem::take(&mut core.active_popup_queue);
+            let res = complete_task_in_store(&mut core.tasks, &mut queue, &id, today);
+            core.active_popup_queue = queue;
+            res?;
+        }
+        state.storage.save_tasks(&core.tasks)?;
+    }
+    windows::destroy_reminder_popup_if_empty(&app);
+    windows::emit_state_changed(&app);
+    Ok(state.snapshot())
+}
+
+#[tauri::command]
+pub fn toggle_task_pin(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    id: String,
+) -> Result<AppSnapshot, String> {
+    {
+        let mut core = state.core.lock().unwrap();
+        let task = core
+            .tasks
+            .tasks
+            .iter_mut()
+            .find(|t| t.id == id)
+            .ok_or_else(|| "未找到该待办".to_string())?;
+        task.pinned = !task.pinned;
+        state.storage.save_tasks(&core.tasks)?;
+    }
+    windows::emit_state_changed(&app);
+    Ok(state.snapshot())
+}
+
+#[tauri::command]
+pub fn complete_reminder(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    task_id: String,
+) -> Result<AppSnapshot, String> {
+    let today = Local::now().date_naive();
+    {
+        let mut core = state.core.lock().unwrap();
+        if core
+            .test_reminder
+            .as_ref()
+            .map(|t| t.task_id == task_id)
+            .unwrap_or(false)
+        {
+            core.test_reminder = None;
+        } else {
+            let mut queue = std::mem::take(&mut core.active_popup_queue);
+            let res = complete_task_in_store(&mut core.tasks, &mut queue, &task_id, today);
+            core.active_popup_queue = queue;
+            res?;
+            state.storage.save_tasks(&core.tasks)?;
+        }
+    }
+    windows::emit_state_changed(&app);
+    Ok(state.snapshot())
+}
+
+#[tauri::command]
+pub fn snooze_reminder(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    task_id: String,
+    minutes: u32,
+) -> Result<AppSnapshot, String> {
+    let now = Local::now();
+    {
+        let mut core = state.core.lock().unwrap();
+        if core
+            .test_reminder
+            .as_ref()
+            .map(|t| t.task_id == task_id)
+            .unwrap_or(false)
+        {
+            core.test_reminder = None;
+        } else {
+            let mut queue = std::mem::take(&mut core.active_popup_queue);
+            let res = snooze_task_in_store(&mut core.tasks, &mut queue, &task_id, now, minutes);
+            core.active_popup_queue = queue;
+            res?;
+            state.storage.save_tasks(&core.tasks)?;
+        }
+    }
+    windows::destroy_reminder_popup_if_empty(&app);
+    windows::emit_state_changed(&app);
+    Ok(state.snapshot())
+}
+
+#[tauri::command]
+pub fn dismiss_test_or_empty_popup(app: AppHandle) -> Result<(), String> {
+    windows::destroy_reminder_popup_if_empty(&app);
+    Ok(())
+}
+
+#[tauri::command]
+pub fn trigger_test_reminder(app: AppHandle) -> Result<(), String> {
+    windows::trigger_test_reminder_internal(&app);
+    Ok(())
+}
+
+#[tauri::command]
+pub fn update_settings(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    mut settings: Settings,
+) -> Result<AppSnapshot, String> {
+    settings.opacity = settings.opacity.clamp(0.35, 0.96);
+    settings.default_snooze_minutes = settings.default_snooze_minutes.clamp(1, 120);
+
+    let (layer_changed, autostart_changed, new_autostart) = {
+        let mut core = state.core.lock().unwrap();
+        // Preserve persisted widget_bounds unless explicitly passed
+        if settings.widget_bounds.is_none() {
+            settings.widget_bounds = core.settings.widget_bounds;
+        }
+        let layer_changed = core.settings.desktop_layer_mode != settings.desktop_layer_mode;
+        let autostart_changed = core.settings.auto_start != settings.auto_start;
+        let new_autostart = settings.auto_start;
+        core.settings = settings;
+        state.storage.save_settings(&core.settings)?;
+        (layer_changed, autostart_changed, new_autostart)
+    };
+
+    if layer_changed {
+        windows::reapply_desktop_layer_mode(&app);
+    }
+    if autostart_changed {
+        windows::sync_autostart(&app, new_autostart);
+    }
+    windows::emit_state_changed(&app);
+    Ok(state.snapshot())
+}
+
+#[tauri::command]
+pub fn save_widget_bounds(
+    state: State<'_, AppState>,
+    bounds: WidgetBounds,
+) -> Result<(), String> {
+    let mut core = state.core.lock().unwrap();
+    core.settings.widget_bounds = Some(bounds);
+    state.storage.save_settings(&core.settings)
+}
+
+#[tauri::command]
+pub fn add_custom_mascot(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    name: String,
+    image_path: String,
+    lines: MascotLines,
+) -> Result<AppSnapshot, String> {
+    let clean_name = name.trim();
+    if clean_name.is_empty() {
+        return Err("角色名称不能为空".to_string());
+    }
+    let id = format!("custom_{}", Uuid::new_v4().simple());
+    let dest = state
+        .storage
+        .import_mascot_image(&id, Path::new(&image_path))?;
+
+    let mascot = Mascot {
+        id: id.clone(),
+        name: clean_name.to_string(),
+        builtin: false,
+        image_source: dest,
+        lines: sanitize_lines(lines),
+    };
+
+    {
+        let mut core = state.core.lock().unwrap();
+        core.mascots.mascots.push(mascot);
+        core.settings.active_mascot_id = id;
+        state.storage.save_mascots(&core.mascots)?;
+        state.storage.save_settings(&core.settings)?;
+    }
+
+    windows::emit_state_changed(&app);
+    Ok(state.snapshot())
+}
+
+fn sanitize_lines(mut lines: MascotLines) -> MascotLines {
+    lines.initial.retain(|s| !s.trim().is_empty());
+    lines.snooze.retain(|s| !s.trim().is_empty());
+    lines.complete.retain(|s| !s.trim().is_empty());
+    if lines.initial.is_empty() {
+        lines.initial.push("到点啦！记得处理这件事哦～".to_string());
+    }
+    if lines.snooze.is_empty() {
+        lines.snooze.push("已经推迟过啦，快去处理吧！".to_string());
+    }
+    if lines.complete.is_empty() {
+        lines.complete.push("太棒啦，已完成！".to_string());
+    }
+    lines
+}
+
+#[tauri::command]
+pub fn update_mascot(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    mascot: Mascot,
+) -> Result<AppSnapshot, String> {
+    let clean_name = mascot.name.trim();
+    if clean_name.is_empty() {
+        return Err("角色名称不能为空".to_string());
+    }
+
+    {
+        let mut core = state.core.lock().unwrap();
+        let target = core
+            .mascots
+            .mascots
+            .iter_mut()
+            .find(|m| m.id == mascot.id)
+            .ok_or_else(|| "未找到该角色".to_string())?;
+        target.name = clean_name.to_string();
+        target.lines = sanitize_lines(mascot.lines);
+        state.storage.save_mascots(&core.mascots)?;
+    }
+    windows::emit_state_changed(&app);
+    Ok(state.snapshot())
+}
+
+#[tauri::command]
+pub fn delete_mascot(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    id: String,
+) -> Result<AppSnapshot, String> {
+    let removed_image = {
+        let mut core = state.core.lock().unwrap();
+        let removed_image = remove_mascot_from_store(&mut core.mascots, &id)?;
+        if core.settings.active_mascot_id == id {
+            core.settings.active_mascot_id = "dafeiyu".to_string();
+            state.storage.save_settings(&core.settings)?;
+        }
+        state.storage.save_mascots(&core.mascots)?;
+        removed_image
+    };
+    state.storage.remove_mascot_image(&removed_image);
+    windows::emit_state_changed(&app);
+    Ok(state.snapshot())
+}
+
+#[tauri::command]
+pub fn import_holiday_calendar(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    file_path: String,
+) -> Result<AppSnapshot, String> {
+    let raw = fs::read_to_string(&file_path).map_err(|e| format!("无法读取节假日文件: {e}"))?;
+    let cal = state.storage.save_holidays_raw(&raw)?;
+    {
+        let mut core = state.core.lock().unwrap();
+        core.holidays = cal;
+    }
+    windows::emit_state_changed(&app);
+    Ok(state.snapshot())
+}
+
+#[tauri::command]
+pub fn open_settings_window(app: AppHandle) -> Result<(), String> {
+    windows::open_settings_window(&app)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_validate_task_title_rejects_blank() {
+        assert!(sanitize_task_title("   \t\n ").is_err());
+        assert_eq!(sanitize_task_title("  打下班卡  ").unwrap(), "打下班卡");
+    }
+
+    #[test]
+    fn test_delete_builtin_mascot_rejected() {
+        let mut store = MascotStore::default();
+        assert!(remove_mascot_from_store(&mut store, "dafeiyu").is_err());
+        assert!(remove_mascot_from_store(&mut store, "hajimi").is_err());
+
+        store.mascots.push(Mascot {
+            id: "custom-1".into(),
+            name: "测试角色".into(),
+            builtin: false,
+            image_source: "C:\\tmp\\custom-1.png".into(),
+            lines: MascotLines {
+                initial: vec!["a".into()],
+                snooze: vec!["b".into()],
+                complete: vec!["c".into()],
+            },
+        });
+        let removed_path = remove_mascot_from_store(&mut store, "custom-1").unwrap();
+        assert_eq!(removed_path, "C:\\tmp\\custom-1.png");
+        assert!(!store.mascots.iter().any(|m| m.id == "custom-1"));
+    }
+}
