@@ -56,6 +56,8 @@ export const api = {
 
   updateSettings: (settings: Settings) => invoke<AppSnapshot>("update_settings", { settings }),
   saveWidgetBounds: (bounds: WidgetBounds) => invoke<void>("save_widget_bounds", { bounds }),
+  resizeDesktopWidget: (width: number, height: number) =>
+    invoke<AppSnapshot>("resize_desktop_widget", { width, height }),
 
   addCustomMascot: (name: string, imagePath: string, lines: MascotLines) =>
     invoke<AppSnapshot>("add_custom_mascot", { name, imagePath, lines }),

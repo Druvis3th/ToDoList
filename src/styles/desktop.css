@@ -311,10 +311,11 @@
 }
 
 .desktop-shell[data-visual-style="anime_card"] .empty-state {
-  padding: 24px 16px;
+  padding: 15px 14px;
   border-radius: 14px;
-  background: rgba(var(--surface-rgb), 0.68);
+  background: rgba(var(--surface-rgb), 0.72);
   border: 1.5px dashed var(--anime-border);
+  line-height: 1.55;
 }
 
 .desktop-shell[data-visual-style="anime_card"] .collapsible-section {
@@ -667,10 +668,10 @@
   color: var(--text-primary);
 }
 
-/* Mascot overlay lives OUTSIDE .desktop-card so it is NEVER clipped by overflow:hidden */
+/* Mascot overlay lives OUTSIDE .desktop-card at highest z-index so it is NEVER clipped */
 .desktop-mascot-overlay {
   position: absolute;
-  z-index: 12;
+  z-index: 25;
   display: flex;
   pointer-events: none;
 }
@@ -688,11 +689,45 @@
 }
 
 .desktop-mascot-overlay.pos-bottom-right {
-  right: 14px;
-  bottom: 10px;
+  right: 8px;
+  bottom: 8px;
   flex-direction: column;
   align-items: flex-end;
   gap: 6px;
+}
+
+/* Native frameless transparent window resize handles (active when unlocked) */
+.resize-edge {
+  position: absolute;
+  z-index: 30;
+}
+
+.resize-n { top: 0; left: 10px; right: 10px; height: 6px; cursor: ns-resize; }
+.resize-s { bottom: 0; left: 10px; right: 10px; height: 6px; cursor: ns-resize; }
+.resize-e { right: 0; top: 10px; bottom: 10px; width: 6px; cursor: ew-resize; }
+.resize-w { left: 0; top: 10px; bottom: 10px; width: 6px; cursor: ew-resize; }
+.resize-nw { top: 0; left: 0; width: 12px; height: 12px; cursor: nwse-resize; }
+.resize-ne { top: 0; right: 0; width: 12px; height: 12px; cursor: nesw-resize; }
+.resize-sw { bottom: 0; left: 0; width: 14px; height: 14px; cursor: nesw-resize; }
+.resize-se { bottom: 0; right: 0; width: 14px; height: 14px; cursor: nwse-resize; }
+
+/* Subtle visual resize corner cue in bottom-left when unlocked */
+.resize-sw::after {
+  content: "";
+  position: absolute;
+  left: 4px;
+  bottom: 4px;
+  width: 7px;
+  height: 7px;
+  border-left: 2px solid var(--text-muted);
+  border-bottom: 2px solid var(--text-muted);
+  border-bottom-left-radius: 3px;
+  opacity: 0.42;
+  transition: opacity 140ms ease;
+}
+
+.resize-sw:hover::after {
+  opacity: 0.9;
 }
 
 .desktop-mascot-btn {

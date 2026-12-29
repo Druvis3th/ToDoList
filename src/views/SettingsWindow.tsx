@@ -23,9 +23,12 @@ export function SettingsWindow() {
   const [localOpacity, setLocalOpacity] = useState<number>(0.34);
   const [localDesktopSize, setLocalDesktopSize] = useState<number>(76);
   const [localPopupSize, setLocalPopupSize] = useState<number>(136);
+  const [localWinW, setLocalWinW] = useState<number>(340);
+  const [localWinH, setLocalWinH] = useState<number>(480);
   const opacityTimerRef = useRef<number | null>(null);
   const desktopSizeTimerRef = useRef<number | null>(null);
   const popupSizeTimerRef = useRef<number | null>(null);
+  const winSizeTimerRef = useRef<number | null>(null);
 
   // Mascot editing state
   const [selectedMascotId, setSelectedMascotId] = useState<string>("dafeiyu");
@@ -68,12 +71,22 @@ export function SettingsWindow() {
     setLocalOpacity(snapshot.settings.opacity);
     setLocalDesktopSize(snapshot.settings.desktop_mascot_size ?? 76);
     setLocalPopupSize(snapshot.settings.popup_mascot_size ?? 136);
+    if (snapshot.settings.widget_bounds) {
+      const dpr = window.devicePixelRatio || 1;
+      setLocalWinW(
+        Math.max(260, Math.min(720, Math.round(snapshot.settings.widget_bounds.width / dpr)))
+      );
+      setLocalWinH(
+        Math.max(280, Math.min(960, Math.round(snapshot.settings.widget_bounds.height / dpr)))
+      );
+    }
   }, [
     snapshot?.settings.theme,
     snapshot?.settings.opacity,
     snapshot?.settings.desktop_mascot_size,
     snapshot?.settings.popup_mascot_size,
     snapshot?.settings.active_mascot_id,
+    snapshot?.settings.widget_bounds,
   ]);
 
   useEffect(() => {
@@ -81,6 +94,7 @@ export function SettingsWindow() {
       if (opacityTimerRef.current) window.clearTimeout(opacityTimerRef.current);
       if (desktopSizeTimerRef.current) window.clearTimeout(desktopSizeTimerRef.current);
       if (popupSizeTimerRef.current) window.clearTimeout(popupSizeTimerRef.current);
+      if (winSizeTimerRef.current) window.clearTimeout(winSizeTimerRef.current);
     };
   }, []);
 
@@ -432,7 +446,7 @@ export function SettingsWindow() {
                     setLocalDesktopSize(76);
                     setLocalPopupSize(136);
                     patchSettings({
-                      desktop_mascot_position: "top",
+                      desktop_mascot_position: "bottom_right",
                       desktop_mascot_size: 76,
                       popup_mascot_size: 136,
                     });
@@ -444,20 +458,22 @@ export function SettingsWindow() {
               <div className="setting-row">
                 <div className="setting-label">
                   <strong>桌面挂件位置</strong>
-                  <span>「置于最上面」趴在清单顶部永不挡列表；「置于右下角」贴合角落悬浮</span>
+                  <span>均置于最顶层不裁切：「右下角（推荐）」贴合角落，「顶部」趴在卡片上边</span>
                 </div>
                 <div className="segmented">
                   {(
                     [
-                      ["top", "置于最上面"],
-                      ["bottom_right", "置于右下角"],
+                      ["bottom_right", "右下角"],
+                      ["top", "顶部"],
                     ] as [DesktopMascotPosition, string][]
                   ).map(([val, label]) => (
                     <button
                       key={val}
                       type="button"
                       className={
-                        (snapshot.settings.desktop_mascot_position ?? "top") === val ? "active" : ""
+                        (snapshot.settings.desktop_mascot_position ?? "bottom_right") === val
+                          ? "active"
+                          : ""
                       }
                       onClick={() => patchSettings({ desktop_mascot_position: val })}
                     >
@@ -678,6 +694,56 @@ export function SettingsWindow() {
                         opacityTimerRef.current = null;
                         patchSettings({ opacity: localOpacity });
                       }
+                    }}
+                  />
+                </div>
+              </div>
+
+              <div className="setting-row">
+                <div className="setting-label">
+                  <strong>桌面组件宽度</strong>
+                  <span>当前 {localWinW} px（也可解锁后直接拖动清单四条边缘/角落缩放）</span>
+                </div>
+                <div className="range-row">
+                  <input
+                    type="range"
+                    min={260}
+                    max={640}
+                    step={10}
+                    value={localWinW}
+                    onChange={(e) => {
+                      const w = Number(e.target.value);
+                      setLocalWinW(w);
+                      if (winSizeTimerRef.current) window.clearTimeout(winSizeTimerRef.current);
+                      winSizeTimerRef.current = window.setTimeout(() => {
+                        winSizeTimerRef.current = null;
+                        api.resizeDesktopWidget(w, localWinH).then(setSnapshot).catch(() => {});
+                      }, 80);
+                    }}
+                  />
+                </div>
+              </div>
+
+              <div className="setting-row">
+                <div className="setting-label">
+                  <strong>桌面组件高度</strong>
+                  <span>当前 {localWinH} px</span>
+                </div>
+                <div className="range-row">
+                  <input
+                    type="range"
+                    min={300}
+                    max={860}
+                    step={10}
+                    value={localWinH}
+                    onChange={(e) => {
+                      const h = Number(e.target.value);
+                      setLocalWinH(h);
+                      if (winSizeTimerRef.current) window.clearTimeout(winSizeTimerRef.current);
+                      winSizeTimerRef.current = window.setTimeout(() => {
+                        winSizeTimerRef.current = null;
+                        api.resizeDesktopWidget(localWinW, h).then(setSnapshot).catch(() => {});
+                      }, 80);
                     }}
                   />
                 </div>

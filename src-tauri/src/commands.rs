@@ -497,6 +497,22 @@ pub fn save_widget_bounds(
 }
 
 #[tauri::command]
+pub async fn resize_desktop_widget(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    width: u32,
+    height: u32,
+) -> Result<AppSnapshot, String> {
+    if let Some(bounds) = windows::resize_desktop_widget_logical(&app, width, height) {
+        let mut core = state.core.lock().unwrap();
+        core.settings.widget_bounds = Some(bounds);
+        state.storage.save_settings(&core.settings)?;
+    }
+    windows::emit_state_changed(&app);
+    Ok(state.snapshot())
+}
+
+#[tauri::command]
 pub fn add_custom_mascot(
     app: AppHandle,
     state: State<'_, AppState>,
@@ -787,7 +803,7 @@ mod tests {
         assert_eq!(parsed.visual_style, crate::models::VisualStyle::FloatingPills);
         assert_eq!(
             parsed.desktop_mascot_position,
-            crate::models::DesktopMascotPosition::Top
+            crate::models::DesktopMascotPosition::BottomRight
         );
     }
 }

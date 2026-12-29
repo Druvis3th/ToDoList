@@ -1,6 +1,16 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { listen } from "@tauri-apps/api/event";
 import { getCurrentWindow } from "@tauri-apps/api/window";
+
+type ResizeDirection =
+  | "East"
+  | "North"
+  | "NorthEast"
+  | "NorthWest"
+  | "South"
+  | "SouthEast"
+  | "SouthWest"
+  | "West";
 import { api, subscribeSnapshot } from "../api";
 import {
   IconBell,
@@ -169,6 +179,13 @@ export function DesktopWidget() {
     if (e.button === 0) {
       getCurrentWindow().startDragging().catch(() => {});
     }
+  };
+
+  const handleResizeStart = (dir: ResizeDirection) => (e: React.MouseEvent) => {
+    if (!snapshot || snapshot.settings.locked || e.button !== 0) return;
+    e.preventDefault();
+    e.stopPropagation();
+    getCurrentWindow().startResizeDragging(dir).catch(() => {});
   };
 
   const handleToggleLock = async () => {
@@ -444,7 +461,7 @@ export function DesktopWidget() {
 
   const desktopMascotSize = snapshot.settings.desktop_mascot_size ?? 76;
   const visualStyle = snapshot.settings.visual_style ?? "floating_pills";
-  const mascotPos = snapshot.settings.desktop_mascot_position ?? "top";
+  const mascotPos = snapshot.settings.desktop_mascot_position ?? "bottom_right";
   const showMascot = snapshot.settings.show_desktop_mascot && !!activeMascot;
 
   const shellStyle =
@@ -454,6 +471,19 @@ export function DesktopWidget() {
 
   return (
     <div className="desktop-shell" data-visual-style={visualStyle} style={shellStyle}>
+      {!snapshot.settings.locked && (
+        <>
+          <div className="resize-edge resize-n" onMouseDown={handleResizeStart("North")} />
+          <div className="resize-edge resize-s" onMouseDown={handleResizeStart("South")} />
+          <div className="resize-edge resize-e" onMouseDown={handleResizeStart("East")} />
+          <div className="resize-edge resize-w" onMouseDown={handleResizeStart("West")} />
+          <div className="resize-edge resize-nw" onMouseDown={handleResizeStart("NorthWest")} />
+          <div className="resize-edge resize-ne" onMouseDown={handleResizeStart("NorthEast")} />
+          <div className="resize-edge resize-sw" onMouseDown={handleResizeStart("SouthWest")} title="拖动调整窗口大小" />
+          <div className="resize-edge resize-se" onMouseDown={handleResizeStart("SouthEast")} />
+        </>
+      )}
+
       {showMascot && activeMascot && (
         <div
           className={`desktop-mascot-overlay ${
@@ -597,7 +627,7 @@ export function DesktopWidget() {
           className="task-list-body scroller"
           style={
             showMascot && mascotPos === "bottom_right"
-              ? { paddingBottom: Math.max(24, Math.round(desktopMascotSize * 0.78)) }
+              ? { paddingBottom: Math.max(18, Math.round(desktopMascotSize * 0.52)) }
               : undefined
           }
         >

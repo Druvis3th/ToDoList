@@ -154,8 +154,8 @@ pub enum VisualStyle {
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq, Default)]
 #[serde(rename_all = "snake_case")]
 pub enum DesktopMascotPosition {
-    #[default]
     Top,
+    #[default]
     BottomRight,
 }
 
@@ -216,7 +216,7 @@ impl Default for Settings {
             opacity: 0.82,
             locked: false,
             show_desktop_mascot: true,
-            desktop_mascot_position: DesktopMascotPosition::Top,
+            desktop_mascot_position: DesktopMascotPosition::BottomRight,
             desktop_mascot_size: default_desktop_mascot_size(),
             popup_mascot_size: default_popup_mascot_size(),
             desktop_layer_mode: DesktopLayerMode::DesktopPin,

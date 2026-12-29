@@ -80,6 +80,21 @@ pub fn settings_window_hwnd(app: &AppHandle) -> isize {
         .unwrap_or(0)
 }
 
+pub fn resize_desktop_widget_logical(app: &AppHandle, width: u32, height: u32) -> Option<WidgetBounds> {
+    let win = app.get_webview_window(DESKTOP_WINDOW_LABEL)?;
+    let scale = win.scale_factor().unwrap_or(1.0);
+    let phys_w = (width.clamp(260, 720) as f64 * scale).round() as u32;
+    let phys_h = (height.clamp(280, 960) as f64 * scale).round() as u32;
+    let _ = win.set_size(PhysicalSize::new(phys_w, phys_h));
+    let pos = win.outer_position().ok()?;
+    Some(WidgetBounds {
+        x: pos.x,
+        y: pos.y,
+        width: phys_w as i32,
+        height: phys_h as i32,
+    })
+}
+
 pub fn reapply_desktop_layer_mode(app: &AppHandle) {
     let Some(win) = app.get_webview_window(DESKTOP_WINDOW_LABEL) else {
         return;

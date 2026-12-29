@@ -96,6 +96,7 @@ pub fn run() {
             commands::trigger_test_reminder,
             commands::update_settings,
             commands::save_widget_bounds,
+            commands::resize_desktop_widget,
             commands::add_custom_mascot,
             commands::update_mascot,
             commands::delete_mascot,
