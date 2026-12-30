@@ -86,6 +86,14 @@ export interface PopupPayload {
   items: ActiveReminderItem[];
 }
 
+export interface ScheduledNotificationHint {
+  task_id: string;
+  title: string;
+  reminder_time: string;
+  trigger_at_ms: number;
+  is_snooze: boolean;
+}
+
 export interface AppSnapshot {
   tasks: Task[];
   settings: Settings;

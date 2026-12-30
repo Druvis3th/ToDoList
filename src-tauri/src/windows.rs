@@ -1,12 +1,8 @@
 use chrono::Local;
-use tauri::menu::{Menu, MenuItem, PredefinedMenuItem};
-use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
-use tauri::{AppHandle, Emitter, Manager, PhysicalPosition, PhysicalSize, WebviewUrl, WebviewWindowBuilder, WindowEvent};
-use tauri_plugin_autostart::ManagerExt as AutostartManagerExt;
+use tauri::{AppHandle, Emitter, Manager};
 
 use crate::commands::AppState;
-use crate::models::{ActiveReminderItem, PopupStyle, WidgetBounds};
-use crate::win32;
+use crate::models::ActiveReminderItem;
 
 pub const DESKTOP_WINDOW_LABEL: &str = "desktop-widget";
 pub const POPUP_WINDOW_LABEL: &str = "reminder-popup";
@@ -18,17 +14,52 @@ pub fn emit_state_changed(app: &AppHandle) {
     let _ = app.emit("state-changed", snapshot);
 }
 
-#[cfg(target_os = "windows")]
-fn window_hwnd(win: &tauri::WebviewWindow) -> Option<isize> {
-    win.hwnd().ok().map(|h| h.0 as isize)
+pub fn trigger_test_reminder_internal(app: &AppHandle) {
+    let now_hhmm = Local::now().format("%H:%M").to_string();
+    {
+        let state = app.state::<AppState>();
+        let mut core = state.core.lock().unwrap();
+        core.test_reminder = Some(ActiveReminderItem {
+            task_id: "__test_reminder__".to_string(),
+            title: "打下班卡（测试预览）".to_string(),
+            reminder_time: now_hhmm,
+            snooze_count: 0,
+            is_overdue: false,
+            is_test: true,
+        });
+    }
+    open_or_update_reminder_popup(app, true);
 }
 
-#[cfg(not(target_os = "windows"))]
-fn window_hwnd(_win: &tauri::WebviewWindow) -> Option<isize> {
-    None
-}
+#[cfg(desktop)]
+mod imp {
+    use tauri::menu::{Menu, MenuItem, PredefinedMenuItem};
+    use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
+    use tauri::{
+        AppHandle, Emitter, Manager, PhysicalPosition, PhysicalSize, WebviewUrl,
+        WebviewWindowBuilder, WindowEvent,
+    };
+    use tauri_plugin_autostart::ManagerExt as AutostartManagerExt;
 
-pub fn setup_desktop_widget(app: &AppHandle) {
+    use super::{
+        emit_state_changed, trigger_test_reminder_internal, DESKTOP_WINDOW_LABEL,
+        POPUP_WINDOW_LABEL, SETTINGS_WINDOW_LABEL,
+    };
+    use crate::commands::AppState;
+    use crate::models::{PopupStyle, WidgetBounds};
+    use crate::win32;
+
+    #[cfg(target_os = "windows")]
+    fn window_hwnd(win: &tauri::WebviewWindow) -> Option<isize> {
+        win.hwnd().ok().map(|h| h.0 as isize)
+    }
+
+    #[cfg(not(target_os = "windows"))]
+    fn window_hwnd(_win: &tauri::WebviewWindow) -> Option<isize> {
+        None
+    }
+
+    pub fn setup_desktop_widget(app: &AppHandle) {
     let Some(win) = app.get_webview_window(DESKTOP_WINDOW_LABEL) else {
         return;
     };
@@ -83,13 +114,39 @@ pub fn settings_window_hwnd(app: &AppHandle) -> isize {
 pub fn resize_desktop_widget_logical(app: &AppHandle, width: u32, height: u32) -> Option<WidgetBounds> {
     let win = app.get_webview_window(DESKTOP_WINDOW_LABEL)?;
     let scale = win.scale_factor().unwrap_or(1.0);
-    let phys_w = (width.clamp(260, 720) as f64 * scale).round() as u32;
-    let phys_h = (height.clamp(280, 960) as f64 * scale).round() as u32;
-    let _ = win.set_size(PhysicalSize::new(phys_w, phys_h));
     let pos = win.outer_position().ok()?;
+    let cur_size = win.outer_size().ok()?;
+
+    let primary = win32::primary_monitor_work_area();
+    let all = win32::all_monitor_work_areas();
+    let center_x = pos.x + (cur_size.width as i32) / 2;
+    let center_y = pos.y + (cur_size.height as i32) / 2;
+    let monitor = all
+        .iter()
+        .copied()
+        .find(|m| m.contains_point(center_x, center_y))
+        .unwrap_or(primary);
+
+    let min_phys_w = (260.0 * scale).round() as i32;
+    let min_phys_h = (280.0 * scale).round() as i32;
+    let margin = (8.0 * scale).round() as i32;
+    let avail_h = (monitor.bottom - pos.y - margin)
+        .max(min_phys_h)
+        .min(monitor.height());
+    let max_phys_h = ((960.0 * scale).round() as i32).min(avail_h);
+
+    let phys_w = ((width.clamp(260, 720) as f64 * scale).round() as i32)
+        .min(monitor.width())
+        .max(min_phys_w) as u32;
+    let phys_h = ((height.clamp(280, 960) as f64 * scale).round() as i32)
+        .min(max_phys_h)
+        .max(min_phys_h) as u32;
+
+    let _ = win.set_size(PhysicalSize::new(phys_w, phys_h));
+    let next_pos = win.outer_position().unwrap_or(pos);
     Some(WidgetBounds {
-        x: pos.x,
-        y: pos.y,
+        x: next_pos.x,
+        y: next_pos.y,
         width: phys_w as i32,
         height: phys_h as i32,
     })
@@ -246,23 +303,6 @@ pub fn open_settings_window(app: &AppHandle) -> Result<(), String> {
     Ok(())
 }
 
-pub fn trigger_test_reminder_internal(app: &AppHandle) {
-    let now_hhmm = Local::now().format("%H:%M").to_string();
-    {
-        let state = app.state::<AppState>();
-        let mut core = state.core.lock().unwrap();
-        core.test_reminder = Some(ActiveReminderItem {
-            task_id: "__test_reminder__".to_string(),
-            title: "打下班卡（测试预览）".to_string(),
-            reminder_time: now_hhmm,
-            snooze_count: 0,
-            is_overdue: false,
-            is_test: true,
-        });
-    }
-    open_or_update_reminder_popup(app, true);
-}
-
 pub fn sync_autostart(app: &AppHandle, enabled: bool) {
     let autolaunch = app.autolaunch();
     if enabled {
@@ -362,3 +402,49 @@ pub fn setup_tray(app: &AppHandle) -> tauri::Result<()> {
 
     Ok(())
 }
+}
+
+#[cfg(not(desktop))]
+mod imp {
+    use tauri::AppHandle;
+
+    use super::emit_state_changed;
+    use crate::models::WidgetBounds;
+
+    pub fn settings_window_hwnd(_app: &AppHandle) -> isize {
+        0
+    }
+
+    pub fn resize_desktop_widget_logical(
+        _app: &AppHandle,
+        _width: u32,
+        _height: u32,
+    ) -> Option<WidgetBounds> {
+        None
+    }
+
+    pub fn reapply_desktop_layer_mode(_app: &AppHandle) {}
+
+    pub fn open_or_update_reminder_popup(app: &AppHandle, _newly_triggered: bool) {
+        emit_state_changed(app);
+    }
+
+    pub fn destroy_reminder_popup_if_empty(_app: &AppHandle) {}
+
+    pub fn open_settings_window(_app: &AppHandle) -> Result<(), String> {
+        Ok(())
+    }
+
+    pub fn sync_autostart(_app: &AppHandle, _enabled: bool) {}
+}
+
+pub use imp::{
+    destroy_reminder_popup_if_empty, open_or_update_reminder_popup, open_settings_window,
+    reapply_desktop_layer_mode, resize_desktop_widget_logical, settings_window_hwnd,
+    sync_autostart,
+};
+
+#[cfg(desktop)]
+pub use imp::{
+    reassert_reminder_popup_if_open, setup_desktop_widget, setup_tray, show_desktop_widget,
+};

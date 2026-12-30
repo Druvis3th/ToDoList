@@ -15,7 +15,11 @@ function pickLine(lines: string[], seed: string, fallback: string): string {
   return lines[hash % lines.length] || fallback;
 }
 
-export function ReminderPopup() {
+interface ReminderPopupProps {
+  isMobile?: boolean;
+}
+
+export function ReminderPopup({ isMobile = false }: ReminderPopupProps = {}) {
   const [snapshot, setSnapshot] = useState<AppSnapshot | null>(null);
   const [praiseText, setPraiseText] = useState<string | null>(null);
   const [fading, setFading] = useState(false);
@@ -162,13 +166,12 @@ export function ReminderPopup() {
               fadeTimerRef.current = null;
               if (shouldFadeAndDismissAfterPraise(latestQueueLenRef.current)) {
                 api.dismissTestOrEmptyPopup().catch(() => {});
-              } else {
-                praiseItemRef.current = null;
-                busyRef.current = false;
-                setFading(false);
-                setPraiseText(null);
-                setBusy(false);
               }
+              praiseItemRef.current = null;
+              busyRef.current = false;
+              setFading(false);
+              setPraiseText(null);
+              setBusy(false);
             }, 240);
           } else {
             praiseItemRef.current = null;
@@ -181,10 +184,9 @@ export function ReminderPopup() {
         praiseItemRef.current = null;
         if (shouldFadeAndDismissAfterPraise(latestQueueLenRef.current)) {
           await api.dismissTestOrEmptyPopup();
-        } else {
-          busyRef.current = false;
-          setBusy(false);
         }
+        busyRef.current = false;
+        setBusy(false);
       }
     } catch {
       praiseItemRef.current = null;
@@ -208,8 +210,17 @@ export function ReminderPopup() {
     }
   };
 
+  const wrapMobile = (content: React.ReactNode) =>
+    isMobile ? (
+      <div className="mobile-popup-backdrop">
+        <div className="mobile-popup-sheet">{content}</div>
+      </div>
+    ) : (
+      content
+    );
+
   if (!isMascotMode) {
-    return (
+    return wrapMobile(
       <div className={`popup-root ${fading ? "fading" : ""}`}>
         <div className={`popup-minimal-card ${pulsing ? "pulsing" : ""}`}>
           <div className="popup-bubble-header">
@@ -262,7 +273,7 @@ export function ReminderPopup() {
     );
   }
 
-  return (
+  return wrapMobile(
     <div className={`popup-root ${fading ? "fading" : ""}`}>
       <div className="popup-mascot-layout">
         <div className={`popup-mascot-figure ${praiseText ? "celebrate" : ""}`}>

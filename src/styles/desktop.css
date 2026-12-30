@@ -18,6 +18,7 @@
 }
 
 .desktop-header {
+  flex-shrink: 0;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -112,7 +113,8 @@
 }
 
 .desktop-shell[data-visual-style="floating_pills"] .task-list-body {
-  padding: 2px 2px 14px 2px;
+  flex: 0 1 auto;
+  padding: 3px 2px 6px 2px;
   gap: 8px;
 }
 
@@ -288,7 +290,7 @@
 }
 
 .desktop-shell[data-visual-style="anime_card"] .task-list-body {
-  padding: 4px 12px 16px 12px;
+  padding: 4px 12px 8px 12px;
   gap: 7px;
 }
 
@@ -363,6 +365,7 @@
 }
 
 .quick-add {
+  flex-shrink: 0;
   display: flex;
   flex-direction: column;
   gap: 6px;
@@ -468,6 +471,7 @@
 }
 
 .inline-hint {
+  flex-shrink: 0;
   margin: 0 6px 6px 6px;
   padding: 6px 11px;
   border-radius: 10px;
@@ -602,6 +606,7 @@
 }
 
 .task-actions {
+  flex-shrink: 0;
   display: flex;
   align-items: center;
   gap: 2px;
@@ -690,10 +695,37 @@
 
 .desktop-mascot-overlay.pos-bottom-right {
   right: 8px;
-  bottom: 8px;
+  bottom: 6px;
   flex-direction: column;
   align-items: flex-end;
   gap: 6px;
+}
+
+/* Inline bottom-right mascot dock for floating_pills: flows directly below tasks, never overlaps */
+.desktop-mascot-dock {
+  position: relative;
+  flex-shrink: 0;
+  align-self: flex-end;
+  display: flex;
+  align-items: flex-end;
+  justify-content: flex-end;
+  padding: 6px 2px 2px 0;
+  z-index: 15;
+}
+
+.desktop-mascot-dock .desktop-mascot-bubble {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 4px);
+  width: max-content;
+  max-width: 210px;
+  z-index: 26;
+}
+
+/* Dedicated bottom clearance inside anime_card so scrolled tasks never slip behind bottom-right mascot */
+.anime-mascot-spacer {
+  flex-shrink: 0;
+  pointer-events: none;
 }
 
 /* Native frameless transparent window resize handles (active when unlocked) */

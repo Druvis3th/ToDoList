@@ -1,10 +1,11 @@
 # DeskTodo
 
-一款极致轻量、启动飞快的 Windows 11 桌面待办清单与静默强提醒软件（基于 Tauri v2 + Rust + React）。
+一款极致轻量、启动飞快的跨端待办清单与静默强提醒软件（基于 Tauri v2 + Rust + React），支持 **Windows 11 桌面底层常驻** 与 **Android 移动端**。
 
 ## 核心特性
 
-- **桌面底层常驻**：贴在 Windows 桌面底层，不占任务栏与 `Alt+Tab`，防 `Win+D` 误收起，支持开机自启、托盘驻留、位置锁定与四边/角落自由缩放。
+- **Windows 桌面底层常驻**：贴在 Windows 桌面底层，不占任务栏与 `Alt+Tab`，防 `Win+D` 误收起，支持开机自启、托盘驻留、位置锁定、内容自增高与四边/角落自由缩放。
+- **Android 移动端适配**：单页响应式布局与安全区适配，保留完整角色气泡应用内弹窗、双视觉风格与深浅色主题；内置 Android 系统高优先级本地定时通知（静音/轻提示音双通道，复用中国法定节假日/调休调度），并支持手机本地文件流导入自定义立绘与节假日 JSON。
 - **双主题风格一键切换**：
   - **无框悬浮胶囊**：彻底去大框，每条待办独立悬浮在桌面上，静态/动态壁纸（含 Wallpaper Engine）皆通透干净。
   - **角色联动二次元手账**：动漫描边 + 波浪蕾丝顶栏 + 角色主题色自动联动（大肥鱼海盐蓝白 / 哈基米星光紫金 / 小栈薄荷青金），支持浅色与深色模式。
@@ -41,4 +42,15 @@ cargo test --manifest-path src-tauri/Cargo.toml
 
 # 构建 Windows Release 独立可执行文件
 pnpm tauri build --no-bundle
+
+# 构建 Android Debug APK（aarch64 真机，自带调试签名）
+pnpm tauri android build --debug --apk --target aarch64
+
+# 通过 USB 调试安装到安卓手机
+adb install -r src-tauri/gen/android/app/build/outputs/apk/universal/debug/app-universal-debug.apk
 ```
+
+### Android 构建前置环境与使用说明
+
+- **环境要求**：Node.js 20+ / pnpm、JDK 17（`JAVA_HOME`）、Android SDK（含 Platform 37 / Build-Tools 37 / Platform-Tools，`ANDROID_HOME`）、Android NDK r27（`NDK_HOME`），以及 Rust Android 编译目标（`rustup target add aarch64-linux-android armv7-linux-androideabi i686-linux-android x86_64-linux-android`）。
+- **权限与保活**：首次在 Android 启动时请授予通知权限；国产安卓机型建议在系统设置中为 DeskTodo 开启「允许自启动」与「电池无限制」，减少退后台后的通知延迟。

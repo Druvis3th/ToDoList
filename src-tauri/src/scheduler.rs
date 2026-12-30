@@ -1,7 +1,9 @@
-use chrono::{DateTime, Local, NaiveDate, NaiveDateTime, NaiveTime, TimeZone};
+use chrono::{DateTime, Duration, Local, NaiveDate, NaiveDateTime, NaiveTime, TimeZone};
 
 use crate::holidays::matches_repeat_on_date;
-use crate::models::{ActiveReminderItem, HolidayCalendar, RepeatRule, Task, TaskStore};
+use crate::models::{
+    ActiveReminderItem, HolidayCalendar, RepeatRule, ScheduledNotificationHint, Task, TaskStore,
+};
 
 #[derive(Debug, Default, PartialEq, Eq)]
 pub struct SchedulerTickResult {
@@ -215,6 +217,97 @@ pub fn build_active_reminder_items(
             }
         })
         .collect()
+}
+
+fn local_datetime_ms(date: NaiveDate, time: NaiveTime) -> Option<i64> {
+    let ndt = NaiveDateTime::new(date, time);
+    Local
+        .from_local_datetime(&ndt)
+        .earliest()
+        .map(|dt| dt.timestamp_millis())
+}
+
+/// Computes the next future local notification trigger time for each pending task
+/// (used by mobile OS notification scheduling so reminders still fire when backgrounded).
+pub fn compute_upcoming_notifications(
+    store: &TaskStore,
+    now: DateTime<Local>,
+    cal: &HolidayCalendar,
+    horizon_days: i64,
+) -> Vec<ScheduledNotificationHint> {
+    let now_ts = now.timestamp();
+    let now_ms = now.timestamp_millis();
+    let today = now.date_naive();
+    let max_days = horizon_days.clamp(1, 90);
+    let mut out = Vec::new();
+
+    for task in &store.tasks {
+        if task.completed {
+            continue;
+        }
+        let Some(ref time_str) = task.reminder_time else {
+            continue;
+        };
+        let Some(scheduled_time) = parse_hhmm(time_str) else {
+            continue;
+        };
+
+        if let Some(snooze_ts) = task.snoozed_until {
+            if snooze_ts > now_ts {
+                out.push(ScheduledNotificationHint {
+                    task_id: task.id.clone(),
+                    title: task.title.clone(),
+                    reminder_time: time_str.clone(),
+                    trigger_at_ms: snooze_ts * 1000,
+                    is_snooze: true,
+                });
+            }
+            continue;
+        }
+
+        let next_ms = match task.repeat {
+            RepeatRule::None => onetime_target_date(task)
+                .and_then(|d| local_datetime_ms(d, scheduled_time))
+                .filter(|&ms| ms > now_ms),
+            _ => {
+                let mut found = None;
+                for offset in 0..=max_days {
+                    let candidate = today + Duration::days(offset);
+                    if !matches_repeat_on_date(&task.repeat, candidate, cal) {
+                        continue;
+                    }
+                    if offset == 0 {
+                        let anchor_after_today_slot = task_schedule_anchor_local(task)
+                            .map(|cdt| cdt.date_naive() == today && cdt.time() > scheduled_time)
+                            .unwrap_or(false);
+                        if anchor_after_today_slot {
+                            continue;
+                        }
+                    }
+                    if let Some(ms) = local_datetime_ms(candidate, scheduled_time) {
+                        if ms > now_ms {
+                            found = Some(ms);
+                            break;
+                        }
+                    }
+                }
+                found
+            }
+        };
+
+        if let Some(trigger_at_ms) = next_ms {
+            out.push(ScheduledNotificationHint {
+                task_id: task.id.clone(),
+                title: task.title.clone(),
+                reminder_time: time_str.clone(),
+                trigger_at_ms,
+                is_snooze: false,
+            });
+        }
+    }
+
+    out.sort_by_key(|n| n.trigger_at_ms);
+    out
 }
 
 #[cfg(test)]
@@ -497,5 +590,50 @@ mod tests {
         let res_next_day =
             evaluate_due_reminders(&mut store, &mut queue, local_dt(2026, 12, 30, 18, 0), &cal);
         assert_eq!(res_next_day.newly_due, vec!["r1".to_string()]);
+    }
+
+    #[test]
+    fn test_compute_upcoming_notifications_respects_workdays_and_snooze() {
+        let cal = default_cn_holidays();
+        let created = local_dt(2026, 12, 30, 9, 0);
+        let t_workday = make_task(
+            "w1",
+            "打下班卡",
+            Some("18:00"),
+            None,
+            RepeatRule::CnWorkday,
+            created,
+        );
+        let mut t_snoozed = make_task(
+            "s1",
+            "喝水",
+            Some("10:00"),
+            None,
+            RepeatRule::Daily,
+            created,
+        );
+        t_snoozed.snoozed_until = Some(local_dt(2026, 12, 30, 10, 15).timestamp());
+        let t_done = Task {
+            completed: true,
+            ..make_task("d1", "已完成", Some("12:00"), None, RepeatRule::Daily, created)
+        };
+
+        let store = TaskStore {
+            version: 1,
+            last_reset_date: Some("2026-12-30".into()),
+            tasks: vec![t_workday, t_snoozed, t_done],
+        };
+
+        let upcoming =
+            compute_upcoming_notifications(&store, local_dt(2026, 12, 30, 10, 5), &cal, 30);
+        assert_eq!(upcoming.len(), 2);
+        assert_eq!(upcoming[0].task_id, "s1");
+        assert!(upcoming[0].is_snooze);
+        assert_eq!(upcoming[1].task_id, "w1");
+        assert!(!upcoming[1].is_snooze);
+        assert_eq!(
+            upcoming[1].trigger_at_ms,
+            local_dt(2026, 12, 30, 18, 0).timestamp_millis()
+        );
     }
 }

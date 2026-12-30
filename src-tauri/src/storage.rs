@@ -192,6 +192,34 @@ impl Storage {
         Ok(dest.to_string_lossy().to_string())
     }
 
+    pub fn import_mascot_image_bytes(
+        &self,
+        mascot_id: &str,
+        ext_raw: &str,
+        bytes: &[u8],
+    ) -> Result<String, String> {
+        let ext = ext_raw.trim().trim_start_matches('.').to_ascii_lowercase();
+        if !ALLOWED_IMAGE_EXTS.contains(&ext.as_str()) {
+            return Err(format!("不支持的图片格式 .{ext}，仅支持 PNG、GIF、WebP"));
+        }
+        if bytes.is_empty() {
+            return Err("图片文件为空".to_string());
+        }
+        if (bytes.len() as u64) > MAX_MASCOT_IMAGE_BYTES {
+            return Err("图片体积不能超过 15 MB".to_string());
+        }
+        let safe_id: String = mascot_id
+            .chars()
+            .filter(|c| c.is_ascii_alphanumeric() || *c == '_' || *c == '-')
+            .collect();
+        if safe_id.is_empty() {
+            return Err("无效的角色 ID".to_string());
+        }
+        let dest = self.root.join("mascots").join(format!("{safe_id}.{ext}"));
+        Self::write_atomic(&dest, bytes)?;
+        Ok(dest.to_string_lossy().to_string())
+    }
+
     pub fn remove_mascot_image(&self, image_path: &str) {
         let p = Path::new(image_path);
         let mascots_dir = self.root.join("mascots");
@@ -272,6 +300,16 @@ mod tests {
 
         storage.remove_mascot_image(&imported);
         assert!(!Path::new(&imported).exists());
+
+        let imported_bytes = storage
+            .import_mascot_image_bytes("custom_mobile", "webp", b"fake-webp-bytes")
+            .expect("import bytes");
+        assert!(Path::new(&imported_bytes).exists());
+        assert!(imported_bytes.ends_with("custom_mobile.webp"));
+        assert!(storage
+            .import_mascot_image_bytes("custom_bad", "svg", b"<svg/>")
+            .is_err());
+
         let _ = fs::remove_dir_all(&dir);
     }
 

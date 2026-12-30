@@ -274,6 +274,15 @@ pub struct PopupPayload {
     pub items: Vec<ActiveReminderItem>,
 }
 
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct ScheduledNotificationHint {
+    pub task_id: String,
+    pub title: String,
+    pub reminder_time: String,
+    pub trigger_at_ms: i64,
+    pub is_snooze: bool,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 pub struct AppSnapshot {
     pub tasks: Vec<Task>,

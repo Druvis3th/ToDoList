@@ -1,0 +1,14 @@
+{
+  "app": {
+    "windows": [
+      {
+        "label": "desktop-widget",
+        "title": "DeskTodo",
+        "url": "index.html#desktop",
+        "decorations": true,
+        "transparent": false,
+        "visible": true
+      }
+    ]
+  }
+}

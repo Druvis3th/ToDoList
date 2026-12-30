@@ -8,11 +8,11 @@ use uuid::Uuid;
 
 use crate::models::{
     ActiveReminderItem, AppSnapshot, HolidayCalendar, Mascot, MascotLines, MascotStore,
-    PopupPayload, RepeatRule, Settings, Task, TaskStore, WidgetBounds,
+    PopupPayload, RepeatRule, ScheduledNotificationHint, Settings, Task, TaskStore, WidgetBounds,
 };
 use crate::scheduler::{
-    build_active_reminder_items, complete_task_in_store, evaluate_due_reminders, parse_hhmm,
-    reset_for_new_day, snooze_task_in_store,
+    build_active_reminder_items, complete_task_in_store, compute_upcoming_notifications,
+    evaluate_due_reminders, parse_hhmm, reset_for_new_day, snooze_task_in_store,
 };
 use crate::storage::Storage;
 use crate::windows;
@@ -192,6 +192,17 @@ pub fn clamp_settings_values(settings: &mut Settings) {
 #[tauri::command]
 pub fn get_snapshot(state: State<'_, AppState>) -> AppSnapshot {
     state.snapshot()
+}
+
+#[tauri::command]
+pub fn is_mobile() -> bool {
+    cfg!(mobile)
+}
+
+#[tauri::command]
+pub fn get_upcoming_notifications(state: State<'_, AppState>) -> Vec<ScheduledNotificationHint> {
+    let core = state.core.lock().unwrap();
+    compute_upcoming_notifications(&core.tasks, Local::now(), &core.holidays, 30)
 }
 
 #[tauri::command]
@@ -549,6 +560,42 @@ pub fn add_custom_mascot(
     Ok(state.snapshot())
 }
 
+#[tauri::command]
+pub fn add_custom_mascot_bytes(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    name: String,
+    ext: String,
+    bytes: Vec<u8>,
+    lines: MascotLines,
+) -> Result<AppSnapshot, String> {
+    let clean_name = name.trim();
+    if clean_name.is_empty() {
+        return Err("角色名称不能为空".to_string());
+    }
+    let id = format!("custom_{}", Uuid::new_v4().simple());
+    let dest = state.storage.import_mascot_image_bytes(&id, &ext, &bytes)?;
+
+    let mascot = Mascot {
+        id: id.clone(),
+        name: clean_name.to_string(),
+        builtin: false,
+        image_source: dest,
+        lines: sanitize_lines(lines),
+    };
+
+    {
+        let mut core = state.core.lock().unwrap();
+        core.mascots.mascots.push(mascot);
+        core.settings.active_mascot_id = id;
+        state.storage.save_mascots(&core.mascots)?;
+        state.storage.save_settings(&core.settings)?;
+    }
+
+    windows::emit_state_changed(&app);
+    Ok(state.snapshot())
+}
+
 fn sanitize_lines(mut lines: MascotLines) -> MascotLines {
     lines.initial.retain(|s| !s.trim().is_empty());
     lines.snooze.retain(|s| !s.trim().is_empty());
@@ -621,6 +668,21 @@ pub fn import_holiday_calendar(
 ) -> Result<AppSnapshot, String> {
     let raw = fs::read_to_string(&file_path).map_err(|e| format!("无法读取节假日文件: {e}"))?;
     let cal = state.storage.save_holidays_raw(&raw)?;
+    {
+        let mut core = state.core.lock().unwrap();
+        core.holidays = cal;
+    }
+    windows::emit_state_changed(&app);
+    Ok(state.snapshot())
+}
+
+#[tauri::command]
+pub fn import_holiday_calendar_content(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    raw_json: String,
+) -> Result<AppSnapshot, String> {
+    let cal = state.storage.save_holidays_raw(&raw_json)?;
     {
         let mut core = state.core.lock().unwrap();
         core.holidays = cal;

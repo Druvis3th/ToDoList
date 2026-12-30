@@ -1,6 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { api, subscribeSnapshot } from "../api";
 import { MascotAvatar, mascotTheme } from "../components/MascotAvatar";
+import {
+  checkNotificationPermission,
+  ensureNotificationPermission,
+  sendTestMobileNotification,
+} from "../utils/mobileNotifications";
 import type {
   AppSnapshot,
   DesktopLayerMode,
@@ -16,10 +21,16 @@ import "../styles/settings.css";
 
 type SettingsTab = "reminder" | "mascots" | "desktop" | "system";
 
-export function SettingsWindow() {
+interface SettingsWindowProps {
+  isMobile?: boolean;
+  onBack?: () => void;
+}
+
+export function SettingsWindow({ isMobile = false, onBack }: SettingsWindowProps = {}) {
   const [snapshot, setSnapshot] = useState<AppSnapshot | null>(null);
   const [tab, setTab] = useState<SettingsTab>("reminder");
   const [banner, setBanner] = useState<{ text: string; isError?: boolean } | null>(null);
+  const [notifGranted, setNotifGranted] = useState<boolean>(false);
   const [localOpacity, setLocalOpacity] = useState<number>(0.34);
   const [localDesktopSize, setLocalDesktopSize] = useState<number>(76);
   const [localPopupSize, setLocalPopupSize] = useState<number>(136);
@@ -29,6 +40,8 @@ export function SettingsWindow() {
   const desktopSizeTimerRef = useRef<number | null>(null);
   const popupSizeTimerRef = useRef<number | null>(null);
   const winSizeTimerRef = useRef<number | null>(null);
+  const imageInputRef = useRef<HTMLInputElement>(null);
+  const holidayInputRef = useRef<HTMLInputElement>(null);
 
   // Mascot editing state
   const [selectedMascotId, setSelectedMascotId] = useState<string>("dafeiyu");
@@ -41,6 +54,11 @@ export function SettingsWindow() {
   const [showAddMascot, setShowAddMascot] = useState(false);
   const [newName, setNewName] = useState("");
   const [newImagePath, setNewImagePath] = useState("");
+  const [newImagePayload, setNewImagePayload] = useState<{
+    name: string;
+    ext: string;
+    bytes: number[];
+  } | null>(null);
   const [newInitial, setNewInitial] = useState("到点啦！快去处理这件事哦～");
   const [newSnooze, setNewSnooze] = useState("已经推迟过啦，这次别再忘咯！");
   const [newComplete, setNewComplete] = useState("太棒啦，顺利完成！");
@@ -53,6 +71,11 @@ export function SettingsWindow() {
         setSelectedMascotId(snap.settings.active_mascot_id);
       }
     });
+    if (isMobile) {
+      checkNotificationPermission().then((ok) => {
+        if (active) setNotifGranted(ok);
+      });
+    }
     const unlisten = subscribeSnapshot((snap) => {
       if (active) setSnapshot(snap);
     });
@@ -60,7 +83,7 @@ export function SettingsWindow() {
       active = false;
       unlisten.then((u) => u());
     };
-  }, []);
+  }, [isMobile]);
 
   useEffect(() => {
     if (!snapshot) return;
@@ -150,28 +173,68 @@ export function SettingsWindow() {
   };
 
   const handlePickImage = async () => {
+    if (isMobile) {
+      imageInputRef.current?.click();
+      return;
+    }
     const picked = await api.pickFile("选择角色立绘图片", "角色图片", ["png", "gif", "webp"]);
     if (picked) {
       setNewImagePath(picked);
     }
   };
 
+  const handleMobileImageChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+    const ext = file.name.split(".").pop()?.toLowerCase() ?? "";
+    if (!["png", "gif", "webp"].includes(ext)) {
+      flash("仅支持 PNG、GIF 或 WebP 图片文件", true);
+      return;
+    }
+    if (file.size > 15 * 1024 * 1024) {
+      flash("图片体积不能超过 15 MB", true);
+      return;
+    }
+    try {
+      const buf = await file.arrayBuffer();
+      setNewImagePayload({
+        name: file.name,
+        ext,
+        bytes: Array.from(new Uint8Array(buf)),
+      });
+      setNewImagePath(file.name);
+    } catch (err) {
+      flash(`读取图片失败: ${String(err)}`, true);
+    }
+  };
+
   const handleCreateMascot = async () => {
-    if (!newName.trim() || !newImagePath.trim()) {
+    if (!newName.trim() || (!isMobile && !newImagePath.trim()) || (isMobile && !newImagePayload)) {
       flash("请填写角色名称并选择本地 PNG/GIF/WebP 图片", true);
       return;
     }
     try {
-      const next = await api.addCustomMascot(newName.trim(), newImagePath.trim(), {
+      const linesPayload = {
         initial: newInitial.split(/\r?\n/).map((s) => s.trim()).filter(Boolean),
         snooze: newSnooze.split(/\r?\n/).map((s) => s.trim()).filter(Boolean),
         complete: newComplete.split(/\r?\n/).map((s) => s.trim()).filter(Boolean),
-      });
+      };
+      const next =
+        isMobile && newImagePayload
+          ? await api.addCustomMascotBytes(
+              newName.trim(),
+              newImagePayload.ext,
+              newImagePayload.bytes,
+              linesPayload
+            )
+          : await api.addCustomMascot(newName.trim(), newImagePath.trim(), linesPayload);
       setSnapshot(next);
       setSelectedMascotId(next.settings.active_mascot_id);
       setShowAddMascot(false);
       setNewName("");
       setNewImagePath("");
+      setNewImagePayload(null);
       flash("自定义角色导入成功并已设为当前角色！");
     } catch (err) {
       flash(String(err), true);
@@ -190,6 +253,10 @@ export function SettingsWindow() {
   };
 
   const handleImportHolidays = async () => {
+    if (isMobile) {
+      holidayInputRef.current?.click();
+      return;
+    }
     const picked = await api.pickFile("选择中国法定节假日 JSON 文件", "节假日 JSON", ["json"]);
     if (picked) {
       try {
@@ -202,27 +269,103 @@ export function SettingsWindow() {
     }
   };
 
+  const handleMobileHolidayChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+    try {
+      const raw = await file.text();
+      const next = await api.importHolidayCalendarContent(raw);
+      setSnapshot(next);
+      flash(`节假日日历已更新：${next.holidays.label}`);
+    } catch (err) {
+      flash(String(err), true);
+    }
+  };
+
+  const handleRequestNotifPermission = async () => {
+    const ok = await ensureNotificationPermission();
+    setNotifGranted(ok);
+    flash(
+      ok ? "系统通知权限已开启，后台定时提醒已生效" : "未获得系统通知权限，请在手机系统设置中开启",
+      !ok
+    );
+  };
+
+  const handleSendTestNotif = async () => {
+    const activeMascotName =
+      snapshot.mascots.find((m) => m.id === snapshot.settings.active_mascot_id)?.name ?? "大肥鱼";
+    const ok = await sendTestMobileNotification(activeMascotName, snapshot.settings.sound_enabled);
+    setNotifGranted(ok);
+    flash(
+      ok ? "已发送一条测试系统通知，请查看手机通知栏" : "发送失败：请先开启通知权限",
+      !ok
+    );
+  };
+
+  const navTabs: [SettingsTab, string][] = [
+    ["reminder", "提醒与弹窗"],
+    ["mascots", "角色与台词"],
+    ["desktop", isMobile ? "外观风格" : "桌面外观"],
+    ["system", isMobile ? "节假日" : "系统与节假日"],
+  ];
+
   return (
     <div className="settings-shell">
+      <input
+        ref={imageInputRef}
+        type="file"
+        accept="image/png,image/gif,image/webp"
+        style={{ display: "none" }}
+        onChange={handleMobileImageChange}
+      />
+      <input
+        ref={holidayInputRef}
+        type="file"
+        accept=".json,application/json"
+        style={{ display: "none" }}
+        onChange={handleMobileHolidayChange}
+      />
+
       <nav className="settings-nav">
-        <div className="settings-brand">DeskTodo 设置</div>
-        {(
-          [
-            ["reminder", "提醒与弹窗"],
-            ["mascots", "角色与台词"],
-            ["desktop", "桌面外观"],
-            ["system", "系统与节假日"],
-          ] as [SettingsTab, string][]
-        ).map(([key, label]) => (
-          <button
-            key={key}
-            type="button"
-            className={`settings-nav-btn ${tab === key ? "active" : ""}`}
-            onClick={() => setTab(key)}
-          >
-            {label}
-          </button>
-        ))}
+        {isMobile ? (
+          <>
+            <div className="settings-mobile-topbar">
+              {onBack && (
+                <button type="button" className="settings-back-btn" onClick={onBack}>
+                  ← 返回
+                </button>
+              )}
+              <div className="settings-brand">DeskTodo 设置</div>
+            </div>
+            <div className="settings-tabs-strip">
+              {navTabs.map(([key, label]) => (
+                <button
+                  key={key}
+                  type="button"
+                  className={`settings-nav-btn ${tab === key ? "active" : ""}`}
+                  onClick={() => setTab(key)}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+          </>
+        ) : (
+          <>
+            <div className="settings-brand">DeskTodo 设置</div>
+            {navTabs.map(([key, label]) => (
+              <button
+                key={key}
+                type="button"
+                className={`settings-nav-btn ${tab === key ? "active" : ""}`}
+                onClick={() => setTab(key)}
+              >
+                {label}
+              </button>
+            ))}
+          </>
+        )}
       </nav>
 
       <main className="settings-content scroller">
@@ -260,30 +403,61 @@ export function SettingsWindow() {
                 </div>
               </div>
 
-              <div className="setting-row">
-                <div className="setting-label">
-                  <strong>弹窗出现位置</strong>
-                  <span>置顶显示且不强抢键盘焦点</span>
+              {!isMobile && (
+                <div className="setting-row">
+                  <div className="setting-label">
+                    <strong>弹窗出现位置</strong>
+                    <span>置顶显示且不强抢键盘焦点</span>
+                  </div>
+                  <div className="segmented">
+                    {(
+                      [
+                        ["bottom_right", "右下角"],
+                        ["top_center", "顶部居中"],
+                        ["center", "屏幕正中"],
+                      ] as [PopupPosition, string][]
+                    ).map(([val, label]) => (
+                      <button
+                        key={val}
+                        type="button"
+                        className={snapshot.settings.popup_position === val ? "active" : ""}
+                        onClick={() => patchSettings({ popup_position: val })}
+                      >
+                        {label}
+                      </button>
+                    ))}
+                  </div>
                 </div>
-                <div className="segmented">
-                  {(
-                    [
-                      ["bottom_right", "右下角"],
-                      ["top_center", "顶部居中"],
-                      ["center", "屏幕正中"],
-                    ] as [PopupPosition, string][]
-                  ).map(([val, label]) => (
+              )}
+
+              {isMobile && (
+                <div className="setting-row">
+                  <div className="setting-label">
+                    <strong>手机系统通知权限</strong>
+                    <span>
+                      {notifGranted
+                        ? "已开启：App 退到后台后仍会按计划推送系统通知"
+                        : "未开启：开启后才能在手机后台收到定时待办提醒"}
+                    </span>
+                  </div>
+                  <div style={{ display: "flex", gap: 8 }}>
                     <button
-                      key={val}
                       type="button"
-                      className={snapshot.settings.popup_position === val ? "active" : ""}
-                      onClick={() => patchSettings({ popup_position: val })}
+                      className={notifGranted ? "btn-outline" : "btn-primary"}
+                      onClick={handleRequestNotifPermission}
                     >
-                      {label}
+                      {notifGranted ? "重新检查权限" : "开启通知权限"}
                     </button>
-                  ))}
+                    <button
+                      type="button"
+                      className="btn-outline"
+                      onClick={handleSendTestNotif}
+                    >
+                      测试通知栏
+                    </button>
+                  </div>
                 </div>
-              </div>
+              )}
 
               <div className="setting-row">
                 <div className="setting-label">
@@ -666,92 +840,96 @@ export function SettingsWindow() {
                 </div>
               </div>
 
-              <div className="setting-row">
-                <div className="setting-label">
-                  <strong>卡片 / 胶囊不透明度</strong>
-                  <span>当前 {Math.round(localOpacity * 100)}%（悬浮胶囊建议 55%–85%，手账卡片建议 82%–96%）</span>
-                </div>
-                <div className="range-row">
-                  <input
-                    type="range"
-                    min={0.15}
-                    max={0.98}
-                    step={0.02}
-                    value={localOpacity}
-                    onChange={(e) => {
-                      const val = Number(e.target.value);
-                      setLocalOpacity(val);
-                      if (opacityTimerRef.current) window.clearTimeout(opacityTimerRef.current);
-                      opacityTimerRef.current = window.setTimeout(() => {
-                        opacityTimerRef.current = null;
-                        patchSettings({ opacity: val });
-                      }, 100);
-                    }}
-                    onPointerUp={() => {
-                      if (opacityTimerRef.current) {
-                        window.clearTimeout(opacityTimerRef.current);
-                        opacityTimerRef.current = null;
-                        patchSettings({ opacity: localOpacity });
-                      }
-                    }}
-                  />
-                </div>
-              </div>
+              {!isMobile && (
+                <>
+                  <div className="setting-row">
+                    <div className="setting-label">
+                      <strong>卡片 / 胶囊不透明度</strong>
+                      <span>当前 {Math.round(localOpacity * 100)}%（悬浮胶囊建议 55%–85%，手账卡片建议 82%–96%）</span>
+                    </div>
+                    <div className="range-row">
+                      <input
+                        type="range"
+                        min={0.15}
+                        max={0.98}
+                        step={0.02}
+                        value={localOpacity}
+                        onChange={(e) => {
+                          const val = Number(e.target.value);
+                          setLocalOpacity(val);
+                          if (opacityTimerRef.current) window.clearTimeout(opacityTimerRef.current);
+                          opacityTimerRef.current = window.setTimeout(() => {
+                            opacityTimerRef.current = null;
+                            patchSettings({ opacity: val });
+                          }, 100);
+                        }}
+                        onPointerUp={() => {
+                          if (opacityTimerRef.current) {
+                            window.clearTimeout(opacityTimerRef.current);
+                            opacityTimerRef.current = null;
+                            patchSettings({ opacity: localOpacity });
+                          }
+                        }}
+                      />
+                    </div>
+                  </div>
 
-              <div className="setting-row">
-                <div className="setting-label">
-                  <strong>桌面组件宽度</strong>
-                  <span>当前 {localWinW} px（也可解锁后直接拖动清单四条边缘/角落缩放）</span>
-                </div>
-                <div className="range-row">
-                  <input
-                    type="range"
-                    min={260}
-                    max={640}
-                    step={10}
-                    value={localWinW}
-                    onChange={(e) => {
-                      const w = Number(e.target.value);
-                      setLocalWinW(w);
-                      if (winSizeTimerRef.current) window.clearTimeout(winSizeTimerRef.current);
-                      winSizeTimerRef.current = window.setTimeout(() => {
-                        winSizeTimerRef.current = null;
-                        api.resizeDesktopWidget(w, localWinH).then(setSnapshot).catch(() => {});
-                      }, 80);
-                    }}
-                  />
-                </div>
-              </div>
+                  <div className="setting-row">
+                    <div className="setting-label">
+                      <strong>桌面组件宽度</strong>
+                      <span>当前 {localWinW} px（也可解锁后直接拖动清单四条边缘/角落缩放）</span>
+                    </div>
+                    <div className="range-row">
+                      <input
+                        type="range"
+                        min={260}
+                        max={640}
+                        step={10}
+                        value={localWinW}
+                        onChange={(e) => {
+                          const w = Number(e.target.value);
+                          setLocalWinW(w);
+                          if (winSizeTimerRef.current) window.clearTimeout(winSizeTimerRef.current);
+                          winSizeTimerRef.current = window.setTimeout(() => {
+                            winSizeTimerRef.current = null;
+                            api.resizeDesktopWidget(w, localWinH).then(setSnapshot).catch(() => {});
+                          }, 80);
+                        }}
+                      />
+                    </div>
+                  </div>
 
-              <div className="setting-row">
-                <div className="setting-label">
-                  <strong>桌面组件高度</strong>
-                  <span>当前 {localWinH} px</span>
-                </div>
-                <div className="range-row">
-                  <input
-                    type="range"
-                    min={300}
-                    max={860}
-                    step={10}
-                    value={localWinH}
-                    onChange={(e) => {
-                      const h = Number(e.target.value);
-                      setLocalWinH(h);
-                      if (winSizeTimerRef.current) window.clearTimeout(winSizeTimerRef.current);
-                      winSizeTimerRef.current = window.setTimeout(() => {
-                        winSizeTimerRef.current = null;
-                        api.resizeDesktopWidget(localWinW, h).then(setSnapshot).catch(() => {});
-                      }, 80);
-                    }}
-                  />
-                </div>
-              </div>
+                  <div className="setting-row">
+                    <div className="setting-label">
+                      <strong>桌面组件高度</strong>
+                      <span>当前 {localWinH} px</span>
+                    </div>
+                    <div className="range-row">
+                      <input
+                        type="range"
+                        min={300}
+                        max={860}
+                        step={10}
+                        value={localWinH}
+                        onChange={(e) => {
+                          const h = Number(e.target.value);
+                          setLocalWinH(h);
+                          if (winSizeTimerRef.current) window.clearTimeout(winSizeTimerRef.current);
+                          winSizeTimerRef.current = window.setTimeout(() => {
+                            winSizeTimerRef.current = null;
+                            api.resizeDesktopWidget(localWinW, h).then(setSnapshot).catch(() => {});
+                          }, 80);
+                        }}
+                      />
+                    </div>
+                  </div>
+                </>
+              )}
 
-              <div className="setting-row">
+              <div className="setting-row setting-row-inline">
                 <div className="setting-label">
-                  <strong>桌面清单小角色挂件</strong>
-                  <span>在桌面清单右上角显示当前角色的迷你立绘</span>
+                  <strong>{isMobile ? "清单小角色挂件" : "桌面清单小角色挂件"}</strong>
+                  <span>在清单页面显示当前角色的迷你立绘</span>
                 </div>
                 <input
                   type="checkbox"
@@ -762,62 +940,70 @@ export function SettingsWindow() {
                 />
               </div>
 
-              <div className="setting-row">
-                <div className="setting-label">
-                  <strong>锁定桌面位置</strong>
-                  <span>锁定后不可拖动标题栏，防止点击桌面图标时误触</span>
-                </div>
-                <input
-                  type="checkbox"
-                  checked={snapshot.settings.locked}
-                  onChange={(e) => patchSettings({ locked: e.target.checked })}
-                />
-              </div>
+              {!isMobile && (
+                <>
+                  <div className="setting-row">
+                    <div className="setting-label">
+                      <strong>锁定桌面位置</strong>
+                      <span>锁定后不可拖动标题栏，防止点击桌面图标时误触</span>
+                    </div>
+                    <input
+                      type="checkbox"
+                      checked={snapshot.settings.locked}
+                      onChange={(e) => patchSettings({ locked: e.target.checked })}
+                    />
+                  </div>
 
-              <div className="setting-row">
-                <div className="setting-label">
-                  <strong>桌面底层常驻策略</strong>
-                  <span>推荐「桌面锚定」可防 Win+D 最小化；如遇系统兼容异常可切换「仅置底」</span>
-                </div>
-                <div className="segmented">
-                  {(
-                    [
-                      ["desktop_pin", "桌面锚定"],
-                      ["bottom_only", "仅置底"],
-                    ] as [DesktopLayerMode, string][]
-                  ).map(([val, label]) => (
-                    <button
-                      key={val}
-                      type="button"
-                      className={
-                        snapshot.settings.desktop_layer_mode === val ? "active" : ""
-                      }
-                      onClick={() => patchSettings({ desktop_layer_mode: val })}
-                    >
-                      {label}
-                    </button>
-                  ))}
-                </div>
-              </div>
+                  <div className="setting-row">
+                    <div className="setting-label">
+                      <strong>桌面底层常驻策略</strong>
+                      <span>推荐「桌面锚定」可防 Win+D 最小化；如遇系统兼容异常可切换「仅置底」</span>
+                    </div>
+                    <div className="segmented">
+                      {(
+                        [
+                          ["desktop_pin", "桌面锚定"],
+                          ["bottom_only", "仅置底"],
+                        ] as [DesktopLayerMode, string][]
+                      ).map(([val, label]) => (
+                        <button
+                          key={val}
+                          type="button"
+                          className={
+                            snapshot.settings.desktop_layer_mode === val ? "active" : ""
+                          }
+                          onClick={() => patchSettings({ desktop_layer_mode: val })}
+                        >
+                          {label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                </>
+              )}
             </div>
           </>
         )}
 
         {tab === "system" && (
           <>
-            <h2 className="settings-section-title">系统与节假日</h2>
+            <h2 className="settings-section-title">
+              {isMobile ? "节假日与调休表" : "系统与节假日"}
+            </h2>
             <div className="settings-card">
-              <div className="setting-row">
-                <div className="setting-label">
-                  <strong>开机自动启动</strong>
-                  <span>登录 Windows 后自动在桌面底层加载清单</span>
+              {!isMobile && (
+                <div className="setting-row">
+                  <div className="setting-label">
+                    <strong>开机自动启动</strong>
+                    <span>登录 Windows 后自动在桌面底层加载清单</span>
+                  </div>
+                  <input
+                    type="checkbox"
+                    checked={snapshot.settings.auto_start}
+                    onChange={(e) => patchSettings({ auto_start: e.target.checked })}
+                  />
                 </div>
-                <input
-                  type="checkbox"
-                  checked={snapshot.settings.auto_start}
-                  onChange={(e) => patchSettings({ auto_start: e.target.checked })}
-                />
-              </div>
+              )}
 
               <div className="setting-row">
                 <div className="setting-label">

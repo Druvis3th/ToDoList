@@ -62,7 +62,12 @@ function buildRepeatRule(choice: RepeatChoice, weeklyDays: number[]): RepeatRule
   }
 }
 
-export function DesktopWidget() {
+interface DesktopWidgetProps {
+  isMobile?: boolean;
+  onOpenSettings?: () => void;
+}
+
+export function DesktopWidget({ isMobile = false, onOpenSettings }: DesktopWidgetProps = {}) {
   const [snapshot, setSnapshot] = useState<AppSnapshot | null>(null);
   const [title, setTitle] = useState("");
   const [showSchedule, setShowSchedule] = useState(false);
@@ -85,8 +90,12 @@ export function DesktopWidget() {
   const [editWeeklyDays, setEditWeeklyDays] = useState<number[]>([1, 2, 3, 4, 5]);
 
   const inputRef = useRef<HTMLInputElement>(null);
+  const cardRef = useRef<HTMLDivElement>(null);
+  const taskListRef = useRef<HTMLDivElement>(null);
+  const editBoxRef = useRef<HTMLDivElement>(null);
   const boundsTimerRef = useRef<number | null>(null);
   const bubbleTimerRef = useRef<number | null>(null);
+  const autoGrowingRef = useRef(false);
   const busyIdsRef = useRef<Set<string>>(new Set());
 
   useEffect(() => {
@@ -102,6 +111,15 @@ export function DesktopWidget() {
     const unlistenFocusPromise = listen("focus-quick-add", () => {
       inputRef.current?.focus();
     });
+
+    if (isMobile) {
+      return () => {
+        active = false;
+        unlistenStatePromise.then((u) => u());
+        unlistenFocusPromise.then((u) => u());
+        if (bubbleTimerRef.current) window.clearTimeout(bubbleTimerRef.current);
+      };
+    }
 
     const win = getCurrentWindow();
     const scheduleSaveBounds = () => {
@@ -165,6 +183,79 @@ export function DesktopWidget() {
     return partitionTasks(snapshot.tasks, snapshot.today, snapshot.holidays);
   }, [snapshot]);
 
+  const desktopMascotSize = snapshot?.settings.desktop_mascot_size ?? 76;
+  const visualStyle = snapshot?.settings.visual_style ?? "floating_pills";
+  const mascotPos = snapshot?.settings.desktop_mascot_position ?? "bottom_right";
+  const showMascot = Boolean(snapshot?.settings.show_desktop_mascot && activeMascot);
+
+  // Content-driven auto-grow: when tasks/editor/schedule/mascot expand beyond the
+  // current viewport height, extend the desktop window downward (up to monitor work area)
+  // so items never get clipped or pushed behind the mascot.
+  const contentGrowthKey = snapshot
+    ? [
+        grouped.todayActive.length,
+        grouped.plannedOffDay.length,
+        grouped.todayCompleted.length,
+        editingId ?? "",
+        showSchedule ? `s:${repeatChoice}` : "",
+        editRepeat,
+        plannedOpen ? "p1" : "p0",
+        completedOpen ? "c1" : "c0",
+        showMascot ? `m:${mascotPos}:${desktopMascotSize}` : "m0",
+        visualStyle,
+        hint ? "h1" : "h0",
+      ].join("|")
+    : "";
+
+  useEffect(() => {
+    if (isMobile || !contentGrowthKey) return;
+    let cancelled = false;
+    const rafId = window.requestAnimationFrame(() => {
+      if (cancelled || autoGrowingRef.current) return;
+      const listEl = taskListRef.current;
+      const cardEl = cardRef.current;
+      if (!listEl || !cardEl) return;
+
+      let neededCardHeight = 0;
+      for (const child of Array.from(cardEl.children) as HTMLElement[]) {
+        if (child === listEl) {
+          neededCardHeight += listEl.scrollHeight;
+        } else {
+          neededCardHeight += child.offsetHeight;
+        }
+      }
+      const overflow = Math.ceil(neededCardHeight - cardEl.clientHeight);
+
+      if (overflow > 3) {
+        const curW = Math.round(window.innerWidth);
+        const curH = Math.round(window.innerHeight);
+        const targetH = Math.min(960, curH + overflow + 6);
+        if (curW >= 260 && targetH > curH + 2) {
+          autoGrowingRef.current = true;
+          api
+            .resizeDesktopWidget(curW, targetH)
+            .catch(() => {})
+            .finally(() => {
+              autoGrowingRef.current = false;
+              if (!cancelled && editingId) {
+                editBoxRef.current?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+              }
+            });
+          return;
+        }
+      }
+
+      if (editingId) {
+        editBoxRef.current?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+      }
+    });
+
+    return () => {
+      cancelled = true;
+      window.cancelAnimationFrame(rafId);
+    };
+  }, [contentGrowthKey, editingId]);
+
   const showTempHint = (text: string, isError = false) => {
     setHint({ text, isError });
     window.setTimeout(() => {
@@ -173,7 +264,7 @@ export function DesktopWidget() {
   };
 
   const handleHeaderMouseDown = (e: React.MouseEvent<HTMLDivElement>) => {
-    if (!snapshot || snapshot.settings.locked) return;
+    if (isMobile || !snapshot || snapshot.settings.locked) return;
     if ((e.target as HTMLElement).closest("button")) return;
     if (e.button === 0) {
       getCurrentWindow().startDragging().catch(() => {});
@@ -181,7 +272,7 @@ export function DesktopWidget() {
   };
 
   const handleResizeStart = (dir: ResizeDirection) => (e: React.MouseEvent) => {
-    if (!snapshot || snapshot.settings.locked || e.button !== 0) return;
+    if (isMobile || !snapshot || snapshot.settings.locked || e.button !== 0) return;
     e.preventDefault();
     e.stopPropagation();
     getCurrentWindow().startResizeDragging(dir).catch(() => {});
@@ -324,7 +415,7 @@ export function DesktopWidget() {
   const renderTaskRow = (task: Task, allowCheck: boolean) => {
     if (editingId === task.id) {
       return (
-        <div key={task.id} className="task-edit-box">
+        <div key={task.id} ref={editBoxRef} className="task-edit-box">
           <input
             className="mini-input"
             value={editTitle}
@@ -408,7 +499,11 @@ export function DesktopWidget() {
           <span className="task-dot-planned" title="非今日循环任务" />
         )}
 
-        <div className="task-content">
+        <div
+          className="task-content"
+          onDoubleClick={() => startEdit(task)}
+          title="双击编辑待办"
+        >
           <div className="task-title">{task.title}</div>
           {(task.reminder_time || repeatLabel || overdue || task.pinned) && (
             <div className="task-meta">
@@ -458,10 +553,9 @@ export function DesktopWidget() {
     );
   };
 
-  const desktopMascotSize = snapshot.settings.desktop_mascot_size ?? 76;
-  const visualStyle = snapshot.settings.visual_style ?? "floating_pills";
-  const mascotPos = snapshot.settings.desktop_mascot_position ?? "bottom_right";
-  const showMascot = snapshot.settings.show_desktop_mascot && !!activeMascot;
+  const dockMascotInline =
+    showMascot && mascotPos === "bottom_right" && visualStyle === "floating_pills";
+  const overlayMascot = showMascot && !dockMascotInline;
 
   const shellStyle =
     showMascot && mascotPos === "top"
@@ -470,7 +564,7 @@ export function DesktopWidget() {
 
   return (
     <div className="desktop-shell" data-visual-style={visualStyle} style={shellStyle}>
-      {!snapshot.settings.locked && (
+      {!isMobile && !snapshot.settings.locked && (
         <>
           <div className="resize-edge resize-n" onMouseDown={handleResizeStart("North")} />
           <div className="resize-edge resize-s" onMouseDown={handleResizeStart("South")} />
@@ -483,7 +577,7 @@ export function DesktopWidget() {
         </>
       )}
 
-      {showMascot && activeMascot && (
+      {overlayMascot && activeMascot && (
         <div
           className={`desktop-mascot-overlay ${
             mascotPos === "top" ? "pos-top" : "pos-bottom-right"
@@ -501,7 +595,7 @@ export function DesktopWidget() {
         </div>
       )}
 
-      <div className="desktop-card">
+      <div ref={cardRef} className="desktop-card">
         <div
           className={`desktop-header ${snapshot.settings.locked ? "locked" : ""}`}
           onMouseDown={handleHeaderMouseDown}
@@ -530,19 +624,27 @@ export function DesktopWidget() {
             >
               <IconSparkles />
             </button>
-            <button
-              type="button"
-              className={`icon-btn ${snapshot.settings.locked ? "active" : ""}`}
-              title={snapshot.settings.locked ? "已锁定位置（点击解锁）" : "锁定桌面位置"}
-              onClick={handleToggleLock}
-            >
-              <IconLock locked={snapshot.settings.locked} />
-            </button>
+            {!isMobile && (
+              <button
+                type="button"
+                className={`icon-btn ${snapshot.settings.locked ? "active" : ""}`}
+                title={snapshot.settings.locked ? "已锁定位置（点击解锁）" : "锁定桌面位置"}
+                onClick={handleToggleLock}
+              >
+                <IconLock locked={snapshot.settings.locked} />
+              </button>
+            )}
             <button
               type="button"
               className="icon-btn"
               title="打开设置"
-              onClick={() => api.openSettingsWindow()}
+              onClick={() => {
+                if (isMobile && onOpenSettings) {
+                  onOpenSettings();
+                } else {
+                  api.openSettingsWindow();
+                }
+              }}
             >
               <IconSettings />
             </button>
@@ -622,14 +724,7 @@ export function DesktopWidget() {
 
         {hint && <div className={`inline-hint ${hint.isError ? "error" : ""}`}>{hint.text}</div>}
 
-        <div
-          className="task-list-body scroller"
-          style={
-            showMascot && mascotPos === "bottom_right"
-              ? { paddingBottom: Math.max(18, Math.round(desktopMascotSize * 0.52)) }
-              : undefined
-          }
-        >
+        <div ref={taskListRef} className="task-list-body scroller">
           {grouped.todayActive.length === 0 ? (
             <div className="empty-state">
               今天还没有待办，试试加一条「18:00 工作日 打下班卡」吧～
@@ -667,6 +762,28 @@ export function DesktopWidget() {
             </div>
           )}
         </div>
+
+        {dockMascotInline && activeMascot && (
+          <div className="desktop-mascot-dock">
+            {mascotBubble && <div className="desktop-mascot-bubble">{mascotBubble}</div>}
+            <button
+              type="button"
+              className="desktop-mascot-btn"
+              title={`${activeMascot.name}（点击互动，可在设置里调整位置与大小）`}
+              onClick={handleMascotClick}
+            >
+              <MascotAvatar mascot={activeMascot} size={desktopMascotSize} />
+            </button>
+          </div>
+        )}
+
+        {overlayMascot && mascotPos === "bottom_right" && (
+          <div
+            className="anime-mascot-spacer"
+            style={{ height: Math.max(40, desktopMascotSize - 4) }}
+            aria-hidden="true"
+          />
+        )}
       </div>
     </div>
   );
