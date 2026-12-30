@@ -24,7 +24,7 @@ import {
   IconSparkles,
   IconTrash,
 } from "../components/Icons";
-import { MascotAvatar } from "../components/MascotAvatar";
+import { MascotAvatar, mascotTheme } from "../components/MascotAvatar";
 import type { AppSnapshot, RepeatRule, Task } from "../types";
 import { formatRepeatLabel, isTaskOverdue, partitionTasks } from "../utils/taskGrouping";
 import "../styles/desktop.css";
@@ -141,8 +141,7 @@ export function DesktopWidget() {
     if (!snapshot) return;
     document.documentElement.dataset.theme = snapshot.settings.theme;
     const mid = snapshot.settings.active_mascot_id;
-    document.documentElement.dataset.mascotTheme =
-      mid === "dafeiyu" || mid === "hajimi" ? mid : "custom";
+    document.documentElement.dataset.mascotTheme = mascotTheme(mid);
     document.documentElement.style.setProperty(
       "--card-opacity",
       String(snapshot.settings.opacity)

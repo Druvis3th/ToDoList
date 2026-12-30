@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Build a fast, ultra-lean Windows 11 desktop To-Do list and silent always-on-top timed reminder app with a desktop-layer checklist (featuring an overhanging mini anime mascot) and switchable minimal / anime mascot reminder popup cards (built-in 大肥鱼 & 哈基米 + custom PNG/GIF import).
+**Goal:** Build a fast, ultra-lean Windows 11 desktop To-Do list and silent always-on-top timed reminder app with a desktop-layer checklist (featuring an overhanging mini anime mascot) and switchable minimal / anime mascot reminder popup cards (built-in 大肥鱼, 哈基米, 小栈 + custom PNG/GIF import).
 
 **Architecture:** Tauri v2 desktop app with a Rust backend (`desktodo_lib`) owning all state, atomic local JSON persistence, Chinese workday/holiday scheduling, Win32 desktop-layer pinning (`HWND_BOTTOM` + `Win+D` resilience), and session-unlock catch-up hooks. A single lightweight Vite + React + TypeScript + pure-CSS bundle serves three hash-routed windows: 1 resident `desktop-widget`, and 2 lazy-created/destroyed-on-close windows (`reminder-popup` and `settings-window`).
 
@@ -18,7 +18,7 @@
 - **No loud defaults / no auto-dismiss:** Reminder popups are silent by default (optional subtle chime off by default), appear with `WS_EX_NOACTIVATE` + `HWND_TOPMOST` without stealing keyboard focus, and never auto-dismiss until the user clicks「已完成」or「稍后再提醒」.
 - **Desktop transparency & mascot:** `desktop-widget` uses CSS semi-transparent glass (no Win32 DWM Acrylic/Mica) so the overhanging mini mascot has zero rectangular blur box and dragging never stutters.
 - **Local-first & atomic:** All data saved under Tauri `app_data_dir` via temp-file + atomic rename; zero login, zero cloud dependency.
-- **Original built-in assets:** Built-in `dafeiyu` (大肥鱼) and `hajimi` (哈基米) are original transparent Q-version chibi PNGs; users can import any local `PNG/GIF/WebP` + customize three-state dialogue lines (initial / snooze / complete).
+- **Original built-in assets:** Built-in `dafeiyu` (大肥鱼), `hajimi` (哈基米), and `xiaozhan` (小栈) are original transparent Q-version chibi PNGs; users can import any local `PNG/GIF/WebP` + customize three-state dialogue lines (initial / snooze / complete).
 
 ## Review Focus
 
@@ -59,7 +59,8 @@ f:\ToDoList\
 │   │   └── SettingsWindow.tsx          # Preferences, mascot CRUD/import, holiday JSON import
 │   └── assets/mascots/
 │       ├── dafeiyu.png                 # Original transparent blue whale chibi PNG
-│       └── hajimi.png                  # Original transparent starry cat chibi PNG
+│       ├── hajimi.png                  # Original transparent starry cat chibi PNG
+│       └── xiaozhan.png                # Mint and gold owl with a notebook
 └── src-tauri/
     ├── Cargo.toml
     ├── build.rs
@@ -88,7 +89,7 @@ f:\ToDoList\
 - Create: `package.json`, `tsconfig.json`, `vite.config.ts`, `index.html`, `.gitignore`
 - Create: `src-tauri/Cargo.toml`, `src-tauri/build.rs`, `src-tauri/tauri.conf.json`, `src-tauri/capabilities/default.json`
 - Create: `src-tauri/resources/holidays_cn.json`
-- Create: `src/assets/mascots/dafeiyu.png`, `src/assets/mascots/hajimi.png`, `src-tauri/icons/icon.ico`, `src-tauri/icons/icon.png`
+- Create: `src/assets/mascots/dafeiyu.png`, `src/assets/mascots/hajimi.png`, `src/assets/mascots/xiaozhan.png`, `src-tauri/icons/icon.ico`, `src-tauri/icons/icon.png`
 - Create: `src-tauri/src/main.rs`, `src-tauri/src/lib.rs`, `src-tauri/src/models.rs`, `src-tauri/src/holidays.rs`
 
 **Interfaces:**
@@ -103,9 +104,10 @@ Initialize `git init` in `f:\ToDoList` with a `.gitignore` covering `node_module
 
 - [ ] **Step 2: Generate original transparent mascot PNGs and app icons**
 
-Generate two original, cute transparent-background chibi illustrations via `image-generator` (and ensure clean alpha transparency if needed):
+Generate three original, cute transparent-background chibi illustrations via `image-generator` (and ensure clean alpha transparency if needed):
 - `src/assets/mascots/dafeiyu.png`: cute deep-blue whale-hoodie anime chibi mascot holding a tiny clock/check-in card.
 - `src/assets/mascots/hajimi.png`: cute pastel starry cat-eared anime chibi mascot waving cheerfully.
+- `src/assets/mascots/xiaozhan.png`: mint and gold owl chibi holding a notebook, matching 大肥鱼’s proportions and linework.
 Also create a clean app/tray icon (`src-tauri/icons/icon.png` and `icon.ico`).
 
 - [ ] **Step 3: Create `src-tauri/resources/holidays_cn.json` with 2026–2027 Chinese statutory holidays & make-up workdays**
@@ -153,7 +155,7 @@ Expected: FAIL because `models.rs` and `holidays.rs` implementations do not exis
 
 - [ ] **Step 6: Implement `models.rs`, `holidays.rs`, minimal `lib.rs` and `main.rs`**
 
-Implement all structs/enums in `models.rs` matching Section 5.2 of the spec (including `Default` impls for `Settings`, `TaskStore`, `MascotStore` with built-in `dafeiyu` and `hajimi` mascots and their 3-state Chinese dialogue lines) and implement `holidays.rs` functions.
+Implement all structs/enums in `models.rs` matching Section 5.2 of the spec (including `Default` impls for `Settings`, `TaskStore`, `MascotStore` with built-in `dafeiyu`, `hajimi`, and `xiaozhan` mascots and their 3-state Chinese dialogue lines) and implement `holidays.rs` functions.
 
 - [ ] **Step 7: Run `cargo test` to verify Task 1 passes**
 
@@ -213,8 +215,8 @@ fn test_import_mascot_image_copies_allowed_ext_and_rejects_disallowed() {
 }
 
 #[test]
-fn test_load_mascots_always_ensures_builtin_dafeiyu_and_hajimi_exist() {
-    // Even if mascots.json has empty custom list, built-in dafeiyu & hajimi exist
+fn test_load_mascots_always_ensures_builtin_mascots_exist() {
+    // Even if mascots.json has empty custom list, all three built-in mascots exist
 }
 ```
 
@@ -225,7 +227,7 @@ Expected: FAIL (`storage` module missing).
 
 - [ ] **Step 3: Implement `src-tauri/src/storage.rs`**
 
-Implement `write_atomic(path, bytes)` writing to `<filename>.tmp` then `fs::rename` (replacing existing file on Windows cleanly via temp-rename fallback if target exists), `load_json_or_recover<T: DeserializeOwned + Default>` which renames unparseable files to `<filename>.<ts>.corrupt.bak` before returning default, mascot image copy validation (`png`, `gif`, `webp`, max 15 MB), and built-in mascot merge on load so built-in `dafeiyu` and `hajimi` can have their lines edited without ever being lost.
+Implement `write_atomic(path, bytes)` writing to `<filename>.tmp` then `fs::rename` (replacing existing file on Windows cleanly via temp-rename fallback if target exists), `load_json_or_recover<T: DeserializeOwned + Default>` which renames unparseable files to `<filename>.<ts>.corrupt.bak` before returning default, mascot image copy validation (`png`, `gif`, `webp`, max 15 MB), and built-in mascot merge on load so built-in `dafeiyu`, `hajimi`, and `xiaozhan` can have their lines edited without ever being lost.
 
 - [ ] **Step 4: Run tests to verify pass**
 
@@ -444,6 +446,7 @@ fn test_delete_builtin_mascot_rejected() {
     let mut store = MascotStore::default();
     assert!(remove_mascot_from_store(&mut store, "dafeiyu").is_err());
     assert!(remove_mascot_from_store(&mut store, "hajimi").is_err());
+    assert!(remove_mascot_from_store(&mut store, "xiaozhan").is_err());
 }
 ```
 
@@ -489,7 +492,7 @@ git commit -m "feat: wire multi-window lifecycle, lazy popup/settings windows, t
 - Produces:
   - `src/types.ts`: exact TS interfaces matching `models.rs`
   - `src/api.ts`: typed `api.*` methods + `subscribeSnapshot(cb)`
-  - `src/components/MascotAvatar.tsx`: `<MascotAvatar mascot={...} size={number} className={string} />` (maps `builtin:dafeiyu` / `builtin:hajimi` to static Vite imports and custom file paths via `convertFileSrc`, with `onError` fallback to `dafeiyu.png`)
+  - `src/components/MascotAvatar.tsx`: `<MascotAvatar mascot={...} size={number} className={string} />` (maps `builtin:dafeiyu` / `builtin:hajimi` / `builtin:xiaozhan` to static Vite imports and custom file paths via `convertFileSrc`, with `onError` fallback to `dafeiyu.png`)
   - `src/utils/taskGrouping.ts`: `partitionTasks(tasks: Task[], todayIso: string, holidays: HolidayCalendar) -> { todayActive: Task[], plannedOffDay: Task[], todayCompleted: Task[] }`, `isTaskOverdue(task: Task, now: Date) -> boolean`
 
 - [ ] **Step 1: Write failing Vitest unit tests in `src/utils/taskGrouping.test.ts`**
@@ -571,7 +574,7 @@ Key details from spec:
 Clean, lightweight single-column or compact side-nav settings window (no bloated UI libraries):
 - **提醒设置**: 提醒样式（二次元气泡 / 极简纯卡片）、弹出位置（右下角 / 顶部居中 / 屏幕正中）、默认稍后时长（5 / 10 / 15 分钟）、静音 / 极轻提示音开关、一键「测试提醒弹窗」按钮。
 - **角色与台词管理**:
-  - 卡片网格切换当前启用角色（内置「大肥鱼」「哈基米」+ 自定义角色），同时联动桌面挂件与提醒弹窗。
+  - 卡片网格切换当前启用角色（内置「大肥鱼」「哈基米」「小栈」+ 自定义角色），同时联动桌面挂件与提醒弹窗。
   - 点击「导入自定义角色」：调用 `@tauri-apps/plugin-dialog` 选择本地 `png`/`gif`/`webp` 文件，填写名称与三态台词（首次提醒 / 推迟催促 / 完成夸奖），实时预览效果。
   - 支持编辑所有角色（含内置角色）的三态台词；自定义角色支持删除。
 - **桌面清单外观**: 浅色/深色半透明主题、透明度滑块（35%–95%）、显示/隐藏桌面小角色挂件、锁定/解锁桌面位置、桌面底层模式切换（推荐桌面锚定 / 仅置底兼容模式）。
@@ -591,7 +594,7 @@ Expected: All Rust & Vitest unit tests PASS; `pnpm tauri build` compiles a clean
 - [ ] **Step 4: Live Windows 11 Verification Checklist**
 
 Launch the built binary and verify:
-1. `desktop-widget` renders cleanly on desktop with translucent card + overhanging mini mascot (`大肥鱼` / `哈基米`), hidden from Taskbar & `Alt+Tab`, stays visible after `Win+D`.
+1. `desktop-widget` renders cleanly on desktop with translucent card + overhanging mini mascot (`大肥鱼` / `哈基米` / `小栈`), hidden from Taskbar & `Alt+Tab`, stays visible after `Win+D`.
 2. Creating "打下班卡" (18:00, 工作日) works in < 3 seconds; switching mascot updates desktop mini mascot immediately.
 3. Triggering「测试提醒弹窗」and an actual 1-minute timed task pops `reminder-popup` over a maximized browser/IDE without stealing keyboard focus, persists until clicked, plays 1.2s praise line on「已完成」, and destroys popup window cleanly afterward.
 4. Importing a custom PNG/GIF mascot and editing dialogue lines works and survives restart.

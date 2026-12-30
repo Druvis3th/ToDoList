@@ -55,7 +55,7 @@ pub struct Mascot {
     pub id: String,
     pub name: String,
     pub builtin: bool,
-    /// Built-in mascots use "builtin:dafeiyu" / "builtin:hajimi";
+    /// Built-in mascots use "builtin:<id>";
     /// custom mascots store an absolute file path inside app_data_dir/mascots/.
     pub image_source: String,
     pub lines: MascotLines,
@@ -106,6 +106,26 @@ pub fn builtin_mascots() -> Vec<Mascot> {
                 complete: vec![
                     "太棒啦！任务完成，开心收工喵✨".to_string(),
                     "耶！圆满完成，哈基米为你鼓掌～".to_string(),
+                ],
+            },
+        },
+        Mascot {
+            id: "xiaozhan".to_string(),
+            name: "小栈".to_string(),
+            builtin: true,
+            image_source: "builtin:xiaozhan".to_string(),
+            lines: MascotLines {
+                initial: vec![
+                    "咕～到点啦！小栈把本子翻到这一页了。".to_string(),
+                    "书签夹在这儿呢，咱们先做第一步吧！".to_string(),
+                ],
+                snooze: vec![
+                    "咕咕～又到约好的时间啦，这页还给你留着呢。".to_string(),
+                    "小栈又飞回来啦！这次先试着做两分钟？".to_string(),
+                ],
+                complete: vec![
+                    "打好勾啦！再给这页添颗小星星。".to_string(),
+                    "咕～又完成一件！一起伸个懒腰吧。".to_string(),
                 ],
             },
         },

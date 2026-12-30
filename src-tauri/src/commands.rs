@@ -664,6 +664,7 @@ mod tests {
         let mut store = MascotStore::default();
         assert!(remove_mascot_from_store(&mut store, "dafeiyu").is_err());
         assert!(remove_mascot_from_store(&mut store, "hajimi").is_err());
+        assert!(remove_mascot_from_store(&mut store, "xiaozhan").is_err());
 
         store.mascots.push(Mascot {
             id: "custom-1".into(),

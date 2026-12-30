@@ -276,12 +276,13 @@ mod tests {
     }
 
     #[test]
-    fn test_load_mascots_always_ensures_builtin_dafeiyu_and_hajimi_exist() {
+    fn test_load_mascots_always_ensures_builtin_mascots_exist() {
         let (dir, storage) = temp_storage();
         fs::write(dir.join("mascots.json"), r#"{"version":1,"mascots":[]}"#).unwrap();
         let loaded = storage.load_mascots();
         assert!(loaded.mascots.iter().any(|m| m.id == "dafeiyu" && m.builtin));
         assert!(loaded.mascots.iter().any(|m| m.id == "hajimi" && m.builtin));
+        assert!(loaded.mascots.iter().any(|m| m.id == "xiaozhan" && m.builtin));
         let _ = fs::remove_dir_all(&dir);
     }
 }

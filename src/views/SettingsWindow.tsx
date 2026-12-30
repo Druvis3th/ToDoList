@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { api, subscribeSnapshot } from "../api";
-import { MascotAvatar } from "../components/MascotAvatar";
+import { MascotAvatar, mascotTheme } from "../components/MascotAvatar";
 import type {
   AppSnapshot,
   DesktopLayerMode,
@@ -66,8 +66,7 @@ export function SettingsWindow() {
     if (!snapshot) return;
     document.documentElement.dataset.theme = snapshot.settings.theme;
     const mid = snapshot.settings.active_mascot_id;
-    document.documentElement.dataset.mascotTheme =
-      mid === "dafeiyu" || mid === "hajimi" ? mid : "custom";
+    document.documentElement.dataset.mascotTheme = mascotTheme(mid);
     setLocalOpacity(snapshot.settings.opacity);
     setLocalDesktopSize(snapshot.settings.desktop_mascot_size ?? 76);
     setLocalPopupSize(snapshot.settings.popup_mascot_size ?? 136);
@@ -620,7 +619,7 @@ export function SettingsWindow() {
               <div className="setting-row">
                 <div className="setting-label">
                   <strong>桌面视觉风格</strong>
-                  <span>「无框悬浮胶囊」彻底去大框更通透；「角色联动手账」随大肥鱼/哈基米自动换色</span>
+                  <span>「无框悬浮胶囊」彻底去大框更通透；「角色联动手账」随所选角色自动换色</span>
                 </div>
                 <div className="segmented">
                   {(

@@ -14,7 +14,7 @@
   accent-color: var(--accent);
 }
 
-/* Role-linked anime color palettes (大肥鱼 sea-salt blue / 哈基米 starry lavender-gold / custom) */
+/* Role-linked anime color palettes (大肥鱼 sea-salt blue / 哈基米 starry lavender-gold / 小栈 mint-gold / custom) */
 :root[data-mascot-theme="dafeiyu"] {
   --accent: #356cf6;
   --accent-hover: #2457dc;
@@ -57,6 +57,28 @@
   --anime-dot-dark: rgba(196, 181, 253, 0.15);
   --anime-shadow-light: 5px 6px 0 var(--anime-pop-light), 0 14px 32px rgba(124, 92, 250, 0.18);
   --anime-shadow-dark: 5px 6px 0 var(--anime-pop-dark), 0 18px 40px rgba(12, 8, 28, 0.58);
+}
+
+:root[data-mascot-theme="xiaozhan"] {
+  --accent: #16766f;
+  --accent-hover: #105e59;
+  --accent-soft: rgba(22, 118, 111, 0.16);
+  --accent-ring: rgba(237, 171, 62, 0.48);
+  --accent-badge-bg: linear-gradient(135deg, #226572 0%, #29897a 100%);
+  --anime-paper-rgb: 247, 253, 249;
+  --anime-paper-dark-rgb: 17, 35, 40;
+  --anime-header-light: linear-gradient(135deg, #bdebdc 0%, #e0f7ef 55%, #fff3d5 100%);
+  --anime-header-dark: linear-gradient(135deg, #24585d 0%, #193e45 60%, #142e37 100%);
+  --anime-border-light: #328b83;
+  --anime-border-dark: #79d9bd;
+  --anime-lace-light: #fffdf6;
+  --anime-lace-dark: #316869;
+  --anime-pop-light: rgba(50, 139, 131, 0.23);
+  --anime-pop-dark: rgba(247, 190, 88, 0.24);
+  --anime-dot-light: rgba(22, 118, 111, 0.17);
+  --anime-dot-dark: rgba(121, 217, 189, 0.16);
+  --anime-shadow-light: 5px 6px 0 var(--anime-pop-light), 0 14px 32px rgba(19, 99, 92, 0.16);
+  --anime-shadow-dark: 5px 6px 0 var(--anime-pop-dark), 0 18px 40px rgba(3, 21, 26, 0.56);
 }
 
 :root[data-mascot-theme="custom"] {
