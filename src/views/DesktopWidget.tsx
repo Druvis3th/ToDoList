@@ -26,6 +26,11 @@ import {
 } from "../components/Icons";
 import { MascotAvatar, mascotTheme } from "../components/MascotAvatar";
 import type { AppSnapshot, RepeatRule, Task } from "../types";
+import {
+  canDrawAndroidOverlays,
+  hasAndroidOverlayBridge,
+  requestAndroidOverlayPermission,
+} from "../utils/androidOverlay";
 import { formatRepeatLabel, isTaskOverdue, partitionTasks } from "../utils/taskGrouping";
 import "../styles/desktop.css";
 
@@ -80,6 +85,8 @@ export function DesktopWidget({ isMobile = false, onOpenSettings }: DesktopWidge
   const [plannedOpen, setPlannedOpen] = useState(false);
   const [completedOpen, setCompletedOpen] = useState(false);
   const [mascotBubble, setMascotBubble] = useState<string | null>(null);
+  const [showOverlayPrompt, setShowOverlayPrompt] = useState(false);
+  const [overlayPromptDismissed, setOverlayPromptDismissed] = useState(false);
 
   // Inline edit state
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -113,8 +120,21 @@ export function DesktopWidget({ isMobile = false, onOpenSettings }: DesktopWidge
     });
 
     if (isMobile) {
+      const checkOverlayPrompt = () => {
+        if (!active) return;
+        setShowOverlayPrompt(hasAndroidOverlayBridge() && !canDrawAndroidOverlays());
+      };
+      checkOverlayPrompt();
+      const onResume = () => checkOverlayPrompt();
+      const onVis = () => {
+        if (document.visibilityState === "visible") checkOverlayPrompt();
+      };
+      window.addEventListener("desktodo-native-resume", onResume);
+      document.addEventListener("visibilitychange", onVis);
       return () => {
         active = false;
+        window.removeEventListener("desktodo-native-resume", onResume);
+        document.removeEventListener("visibilitychange", onVis);
         unlistenStatePromise.then((u) => u());
         unlistenFocusPromise.then((u) => u());
         if (bubbleTimerRef.current) window.clearTimeout(bubbleTimerRef.current);
@@ -650,6 +670,31 @@ export function DesktopWidget({ isMobile = false, onOpenSettings }: DesktopWidge
             </button>
           </div>
         </div>
+
+        {isMobile && showOverlayPrompt && !overlayPromptDismissed && (
+          <div className="mobile-overlay-banner">
+            <span className="mobile-overlay-banner-text">
+              开启悬浮窗权限，到点直接弹在其他 App 和桌面壁纸上方
+            </span>
+            <div className="mobile-overlay-banner-actions">
+              <button
+                type="button"
+                className="mobile-overlay-banner-btn"
+                onClick={() => requestAndroidOverlayPermission()}
+              >
+                去开启
+              </button>
+              <button
+                type="button"
+                className="mobile-overlay-banner-close"
+                aria-label="关闭提示"
+                onClick={() => setOverlayPromptDismissed(true)}
+              >
+                ×
+              </button>
+            </div>
+          </div>
+        )}
 
         <form className="quick-add" onSubmit={handleCreateTask}>
           <div className="quick-add-row">

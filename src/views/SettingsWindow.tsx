@@ -2,6 +2,22 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { api, subscribeSnapshot } from "../api";
 import { MascotAvatar, mascotTheme } from "../components/MascotAvatar";
 import {
+  canDrawAndroidOverlays,
+  canScheduleAndroidExactAlarms,
+  getAndroidDiagnosticLog,
+  getLastAndroidOverlayError,
+  hasAndroidOverlayBridge,
+  isAndroidGuardServiceRunning,
+  isAndroidIgnoringBatteryOptimizations,
+  openAndroidAppDetailsSettings,
+  openAndroidOppoAutoStartSettings,
+  requestAndroidExactAlarmPermission,
+  requestAndroidIgnoreBatteryOptimizations,
+  requestAndroidOverlayPermission,
+  syncAndroidOverlayState,
+  triggerAndroidTestOverlay,
+} from "../utils/androidOverlay";
+import {
   checkNotificationPermission,
   ensureNotificationPermission,
   sendTestMobileNotification,
@@ -31,6 +47,13 @@ export function SettingsWindow({ isMobile = false, onBack }: SettingsWindowProps
   const [tab, setTab] = useState<SettingsTab>("reminder");
   const [banner, setBanner] = useState<{ text: string; isError?: boolean } | null>(null);
   const [notifGranted, setNotifGranted] = useState<boolean>(false);
+  const [overlaySupported, setOverlaySupported] = useState<boolean>(false);
+  const [overlayGranted, setOverlayGranted] = useState<boolean>(false);
+  const [batteryExempt, setBatteryExempt] = useState<boolean>(true);
+  const [guardRunning, setGuardRunning] = useState<boolean>(false);
+  const [exactAlarmGranted, setExactAlarmGranted] = useState<boolean>(true);
+  const [lastOverlayError, setLastOverlayError] = useState<string>("");
+  const [diagLog, setDiagLog] = useState<string>("");
   const [localOpacity, setLocalOpacity] = useState<number>(0.34);
   const [localDesktopSize, setLocalDesktopSize] = useState<number>(76);
   const [localPopupSize, setLocalPopupSize] = useState<number>(136);
@@ -71,16 +94,42 @@ export function SettingsWindow({ isMobile = false, onBack }: SettingsWindowProps
         setSelectedMascotId(snap.settings.active_mascot_id);
       }
     });
-    if (isMobile) {
+    const refreshMobilePermissions = () => {
+      if (!isMobile) return;
       checkNotificationPermission().then((ok) => {
         if (active) setNotifGranted(ok);
       });
+      if (active) {
+        setOverlaySupported(hasAndroidOverlayBridge());
+        setOverlayGranted(canDrawAndroidOverlays());
+        setBatteryExempt(isAndroidIgnoringBatteryOptimizations());
+        setGuardRunning(isAndroidGuardServiceRunning());
+        setExactAlarmGranted(canScheduleAndroidExactAlarms());
+        setLastOverlayError(getLastAndroidOverlayError());
+        setDiagLog(getAndroidDiagnosticLog());
+      }
+    };
+
+    refreshMobilePermissions();
+
+    const onMobileResume = () => refreshMobilePermissions();
+    const onVisibilityChange = () => {
+      if (document.visibilityState === "visible") refreshMobilePermissions();
+    };
+    if (isMobile) {
+      window.addEventListener("desktodo-native-resume", onMobileResume);
+      document.addEventListener("visibilitychange", onVisibilityChange);
     }
+
     const unlisten = subscribeSnapshot((snap) => {
       if (active) setSnapshot(snap);
     });
     return () => {
       active = false;
+      if (isMobile) {
+        window.removeEventListener("desktodo-native-resume", onMobileResume);
+        document.removeEventListener("visibilitychange", onVisibilityChange);
+      }
       unlisten.then((u) => u());
     };
   }, [isMobile]);
@@ -283,6 +332,49 @@ export function SettingsWindow({ isMobile = false, onBack }: SettingsWindowProps
     }
   };
 
+  const handleRequestOverlayPermission = () => {
+    const opened = requestAndroidOverlayPermission();
+    if (opened) {
+      flash("已跳转系统设置，请打开「允许显示在其他应用上层」后返回");
+    } else {
+      flash("无法打开系统悬浮窗设置，请手动前往手机设置开启", true);
+    }
+  };
+
+  const handleRequestExactAlarmPermission = () => {
+    const opened = requestAndroidExactAlarmPermission();
+    if (opened) {
+      flash("已跳转系统设置，请允许「闹钟和提醒」以确保准时弹出");
+    } else {
+      flash("无法打开精确闹钟设置，请手动前往应用权限中开启", true);
+    }
+  };
+
+  const handleTestNativeOverlay = async (delayMs: number) => {
+    const granted = canDrawAndroidOverlays();
+    setOverlayGranted(granted);
+    if (!granted) {
+      flash("请先开启「显示在其他应用上层」悬浮窗权限", true);
+      return;
+    }
+    try {
+      const upcoming = await api.getUpcomingNotifications();
+      syncAndroidOverlayState(snapshot, upcoming);
+    } catch {
+      // ignore sync error before preview
+    }
+    const ok = triggerAndroidTestOverlay(delayMs);
+    if (!ok) {
+      flash("悬浮窗启动失败，请确认已在系统设置中开启悬浮窗权限", true);
+      return;
+    }
+    flash(
+      delayMs > 0
+        ? `将在 ${Math.round(delayMs / 1000)} 秒后弹出跨应用悬浮气泡，现在可以切回桌面或其他 App 查看！`
+        : "已弹出系统级悬浮气泡卡片，可拖动位置并点击按钮体验"
+    );
+  };
+
   const handleRequestNotifPermission = async () => {
     const ok = await ensureNotificationPermission();
     setNotifGranted(ok);
@@ -430,17 +522,118 @@ export function SettingsWindow({ isMobile = false, onBack }: SettingsWindowProps
                 </div>
               )}
 
+              {isMobile && overlaySupported && (
+                <div className="setting-row">
+                  <div className="setting-label">
+                    <strong>跨应用悬浮气泡弹窗（推荐开启）</strong>
+                    <span>
+                      {overlayGranted
+                        ? `悬浮窗已授权 · 电池无限制：${batteryExempt ? "已开启" : "未开启"} · 后台守护：${guardRunning ? "运行中" : "待启动"}`
+                        : "未开启：授予「显示在其他应用上层」权限后，到点才能直接弹在眼前"}
+                      {lastOverlayError ? `（错误：${lastOverlayError}）` : ""}
+                    </span>
+                    <span style={{ display: "block", marginTop: 4, opacity: 0.85 }}>
+                      OPPO / ColorOS 请确认同时开启：① 悬浮窗 ② 忽略电池优化（允许完全后台行为） ③ 自启动管理
+                    </span>
+                    {diagLog && (
+                      <pre
+                        style={{
+                          marginTop: 6,
+                          padding: "6px 8px",
+                          borderRadius: 8,
+                          background: "var(--surface-hover)",
+                          fontSize: 10.5,
+                          lineHeight: 1.35,
+                          whiteSpace: "pre-wrap",
+                          wordBreak: "break-all",
+                          maxHeight: 96,
+                          overflow: "auto",
+                        }}
+                      >
+                        {diagLog}
+                      </pre>
+                    )}
+                  </div>
+                  <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
+                    <button
+                      type="button"
+                      className={overlayGranted ? "btn-outline" : "btn-primary"}
+                      onClick={handleRequestOverlayPermission}
+                    >
+                      {overlayGranted ? "① 悬浮窗权限(已开)" : "① 开启悬浮窗权限"}
+                    </button>
+                    <button
+                      type="button"
+                      className={batteryExempt ? "btn-outline" : "btn-primary"}
+                      onClick={() => {
+                        requestAndroidIgnoreBatteryOptimizations();
+                        flash("请在弹窗中选择「允许」忽略电池优化，防止切后台被冻结");
+                      }}
+                    >
+                      {batteryExempt ? "② 电池无限制(已开)" : "② 允许后台无限制"}
+                    </button>
+                    <button
+                      type="button"
+                      className="btn-outline"
+                      onClick={() => {
+                        openAndroidOppoAutoStartSettings();
+                        flash("请开启「自启动」与「允许后台活动 / 后台弹出界面」");
+                      }}
+                    >
+                      ③ 自启动与后台权限
+                    </button>
+                    <button
+                      type="button"
+                      className="btn-outline"
+                      onClick={() => openAndroidAppDetailsSettings()}
+                    >
+                      应用详情
+                    </button>
+                    <button
+                      type="button"
+                      className="btn-outline"
+                      onClick={() => handleTestNativeOverlay(0)}
+                    >
+                      立即测试悬浮窗
+                    </button>
+                    <button
+                      type="button"
+                      className="btn-primary"
+                      onClick={() => handleTestNativeOverlay(3000)}
+                    >
+                      3秒后弹出（切桌面测）
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              {isMobile && overlaySupported && !exactAlarmGranted && (
+                <div className="setting-row">
+                  <div className="setting-label">
+                    <strong>精确闹钟权限</strong>
+                    <span>未开启：开启后可确保锁屏或退后台时按分钟精准弹出悬浮窗</span>
+                  </div>
+                  <button
+                    type="button"
+                    className="btn-primary"
+                    onClick={handleRequestExactAlarmPermission}
+                  >
+                    开启精确闹钟
+                  </button>
+                </div>
+              )}
+
               {isMobile && (
                 <div className="setting-row">
                   <div className="setting-label">
-                    <strong>手机系统通知权限</strong>
+                    <strong>手机系统通知权限（兜底与通道）</strong>
                     <span>
                       {notifGranted
-                        ? "已开启：App 退到后台后仍会按计划推送系统通知"
-                        : "未开启：开启后才能在手机后台收到定时待办提醒"}
+                        ? "已开启：未开悬浮窗时自动降级通知提醒，并支持后台服务通道"
+                        : "未开启：建议同时开启作为未授悬浮窗权限时的兜底提醒"}
                     </span>
                   </div>
-                  <div style={{ display: "flex", gap: 8 }}>
+                  <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
                     <button
                       type="button"
                       className={notifGranted ? "btn-outline" : "btn-primary"}
@@ -495,12 +688,22 @@ export function SettingsWindow({ isMobile = false, onBack }: SettingsWindowProps
               <div className="setting-row">
                 <div className="setting-label">
                   <strong>实时预览弹窗效果</strong>
-                  <span>立刻弹出一次测试卡片查看当前角色与位置</span>
+                  <span>
+                    {isMobile && overlaySupported && overlayGranted
+                      ? "立刻弹出系统级悬浮气泡卡片，查看当前角色与主题效果"
+                      : "立刻弹出一次测试卡片查看当前角色与位置"}
+                  </span>
                 </div>
                 <button
                   type="button"
                   className="btn-primary"
-                  onClick={() => api.triggerTestReminder()}
+                  onClick={() => {
+                    if (isMobile && overlaySupported && overlayGranted) {
+                      void handleTestNativeOverlay(0);
+                    } else {
+                      void api.triggerTestReminder();
+                    }
+                  }}
                 >
                   测试提醒弹窗
                 </button>

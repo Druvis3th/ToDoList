@@ -77,6 +77,14 @@ export async function ensureNotificationPermission(): Promise<boolean> {
   }
 }
 
+export async function cancelScheduledMobileNotifications(): Promise<void> {
+  try {
+    await cancelAll();
+  } catch {
+    // Ignore when plugin is unavailable
+  }
+}
+
 export async function syncMobileNotifications(
   upcoming: ScheduledNotificationHint[],
   mascotName: string,

@@ -227,14 +227,15 @@ fn local_datetime_ms(date: NaiveDate, time: NaiveTime) -> Option<i64> {
         .map(|dt| dt.timestamp_millis())
 }
 
-/// Computes the next future local notification trigger time for each pending task
-/// (used by mobile OS notification scheduling so reminders still fire when backgrounded).
+/// Computes upcoming future local notification / native overlay trigger times
+/// (used by mobile OS scheduling so reminders still fire across apps & after days offline).
 pub fn compute_upcoming_notifications(
     store: &TaskStore,
     now: DateTime<Local>,
     cal: &HolidayCalendar,
     horizon_days: i64,
 ) -> Vec<ScheduledNotificationHint> {
+    const MAX_OCCURRENCES_PER_RECURRING_TASK: usize = 5;
     let now_ts = now.timestamp();
     let now_ms = now.timestamp_millis();
     let today = now.date_naive();
@@ -242,9 +243,6 @@ pub fn compute_upcoming_notifications(
     let mut out = Vec::new();
 
     for task in &store.tasks {
-        if task.completed {
-            continue;
-        }
         let Some(ref time_str) = task.reminder_time else {
             continue;
         };
@@ -252,26 +250,54 @@ pub fn compute_upcoming_notifications(
             continue;
         };
 
-        if let Some(snooze_ts) = task.snoozed_until {
-            if snooze_ts > now_ts {
-                out.push(ScheduledNotificationHint {
-                    task_id: task.id.clone(),
-                    title: task.title.clone(),
-                    reminder_time: time_str.clone(),
-                    trigger_at_ms: snooze_ts * 1000,
-                    is_snooze: true,
-                });
-            }
+        let is_recurring = !matches!(task.repeat, RepeatRule::None);
+        if task.completed && !is_recurring {
             continue;
         }
 
-        let next_ms = match task.repeat {
-            RepeatRule::None => onetime_target_date(task)
-                .and_then(|d| local_datetime_ms(d, scheduled_time))
-                .filter(|&ms| ms > now_ms),
+        let mut start_offset: i64 = if task.completed { 1 } else { 0 };
+
+        if !task.completed {
+            if let Some(snooze_ts) = task.snoozed_until {
+                if snooze_ts > now_ts {
+                    out.push(ScheduledNotificationHint {
+                        task_id: task.id.clone(),
+                        title: task.title.clone(),
+                        reminder_time: time_str.clone(),
+                        trigger_at_ms: snooze_ts * 1000,
+                        is_snooze: true,
+                        snooze_count: task.snooze_count,
+                    });
+                    if !is_recurring {
+                        continue;
+                    }
+                    // For recurring tasks currently snoozed today, still schedule future days
+                    start_offset = 1;
+                } else if !is_recurring {
+                    continue;
+                }
+            }
+        }
+
+        match task.repeat {
+            RepeatRule::None => {
+                if let Some(trigger_at_ms) = onetime_target_date(task)
+                    .and_then(|d| local_datetime_ms(d, scheduled_time))
+                    .filter(|&ms| ms > now_ms)
+                {
+                    out.push(ScheduledNotificationHint {
+                        task_id: task.id.clone(),
+                        title: task.title.clone(),
+                        reminder_time: time_str.clone(),
+                        trigger_at_ms,
+                        is_snooze: false,
+                        snooze_count: 0,
+                    });
+                }
+            }
             _ => {
-                let mut found = None;
-                for offset in 0..=max_days {
+                let mut scheduled_for_task = 0usize;
+                for offset in start_offset..=max_days {
                     let candidate = today + Duration::days(offset);
                     if !matches_repeat_on_date(&task.repeat, candidate, cal) {
                         continue;
@@ -284,25 +310,24 @@ pub fn compute_upcoming_notifications(
                             continue;
                         }
                     }
-                    if let Some(ms) = local_datetime_ms(candidate, scheduled_time) {
-                        if ms > now_ms {
-                            found = Some(ms);
-                            break;
+                    if let Some(trigger_at_ms) = local_datetime_ms(candidate, scheduled_time) {
+                        if trigger_at_ms > now_ms {
+                            out.push(ScheduledNotificationHint {
+                                task_id: task.id.clone(),
+                                title: task.title.clone(),
+                                reminder_time: time_str.clone(),
+                                trigger_at_ms,
+                                is_snooze: false,
+                                snooze_count: 0,
+                            });
+                            scheduled_for_task += 1;
+                            if scheduled_for_task >= MAX_OCCURRENCES_PER_RECURRING_TASK {
+                                break;
+                            }
                         }
                     }
                 }
-                found
             }
-        };
-
-        if let Some(trigger_at_ms) = next_ms {
-            out.push(ScheduledNotificationHint {
-                task_id: task.id.clone(),
-                title: task.title.clone(),
-                reminder_time: time_str.clone(),
-                trigger_at_ms,
-                is_snooze: false,
-            });
         }
     }
 
@@ -613,27 +638,46 @@ mod tests {
             created,
         );
         t_snoozed.snoozed_until = Some(local_dt(2026, 12, 30, 10, 15).timestamp());
-        let t_done = Task {
+        t_snoozed.snooze_count = 1;
+        let t_done_once = Task {
             completed: true,
-            ..make_task("d1", "已完成", Some("12:00"), None, RepeatRule::Daily, created)
+            ..make_task("d1", "一次性已完成", Some("12:00"), None, RepeatRule::None, created)
+        };
+        let t_done_daily = Task {
+            completed: true,
+            ..make_task("d2", "每日已完成", Some("11:00"), None, RepeatRule::Daily, created)
         };
 
         let store = TaskStore {
             version: 1,
             last_reset_date: Some("2026-12-30".into()),
-            tasks: vec![t_workday, t_snoozed, t_done],
+            tasks: vec![t_workday, t_snoozed, t_done_once, t_done_daily],
         };
 
         let upcoming =
             compute_upcoming_notifications(&store, local_dt(2026, 12, 30, 10, 5), &cal, 30);
-        assert_eq!(upcoming.len(), 2);
+
+        // One-time completed task must never be scheduled
+        assert!(!upcoming.iter().any(|n| n.task_id == "d1"));
+
+        // First item is today's snoozed reminder
         assert_eq!(upcoming[0].task_id, "s1");
         assert!(upcoming[0].is_snooze);
+        assert_eq!(upcoming[0].snooze_count, 1);
+
+        // Second item is today's workday clock-out
         assert_eq!(upcoming[1].task_id, "w1");
         assert!(!upcoming[1].is_snooze);
         assert_eq!(
             upcoming[1].trigger_at_ms,
             local_dt(2026, 12, 30, 18, 0).timestamp_millis()
+        );
+
+        // Completed daily task skips today (12-30 11:00) and schedules tomorrow (12-31 11:00)
+        let first_d2 = upcoming.iter().find(|n| n.task_id == "d2").expect("d2 scheduled for tomorrow");
+        assert_eq!(
+            first_d2.trigger_at_ms,
+            local_dt(2026, 12, 31, 11, 0).timestamp_millis()
         );
     }
 }

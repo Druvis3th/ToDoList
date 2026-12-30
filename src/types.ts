@@ -92,6 +92,7 @@ export interface ScheduledNotificationHint {
   reminder_time: string;
   trigger_at_ms: number;
   is_snooze: boolean;
+  snooze_count?: number;
 }
 
 export interface AppSnapshot {

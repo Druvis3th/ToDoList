@@ -281,6 +281,8 @@ pub struct ScheduledNotificationHint {
     pub reminder_time: String,
     pub trigger_at_ms: i64,
     pub is_snooze: bool,
+    #[serde(default)]
+    pub snooze_count: u32,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
